@@ -1,0 +1,16 @@
+# Command-line tool: renders a test tone, or plays it through JACK/PipeWire.
+add_executable(beatloom-cli cli_main.cpp)
+target_link_libraries(beatloom-cli PRIVATE beatloom::core beatloom::engine beatloom::io beatloom::packages)
+
+# Qt 6 GUI (optional until milestone 1).
+if(BEATLOOM_WITH_QT)
+  find_package(Qt6 QUIET COMPONENTS Widgets)
+  if(Qt6_FOUND)
+    qt_standard_project_setup()
+    qt_add_executable(beatloom gui_main.cpp)
+    target_link_libraries(beatloom PRIVATE Qt6::Widgets beatloom::core beatloom::engine beatloom::io)
+    message(STATUS "Beatloom: Qt 6 GUI enabled")
+  else()
+    message(STATUS "Beatloom: Qt 6 not found, GUI skipped")
+  endif()
+endif()

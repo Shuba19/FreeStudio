@@ -1,0 +1,21 @@
+# Audio I/O backends behind one interface, plus file writers.
+add_library(beatloom_io OfflineBackend.cpp WavWriter.cpp)
+add_library(beatloom::io ALIAS beatloom_io)
+target_include_directories(beatloom_io PUBLIC include)
+target_link_libraries(beatloom_io PUBLIC beatloom::engine)
+
+if(BEATLOOM_WITH_JACK)
+  find_package(PkgConfig QUIET)
+  if(PkgConfig_FOUND)
+    pkg_check_modules(JACK IMPORTED_TARGET jack)
+  endif()
+  if(JACK_FOUND)
+    # PipeWire serves the JACK API on modern distros, so this backend covers both.
+    target_sources(beatloom_io PRIVATE JackBackend.cpp)
+    target_link_libraries(beatloom_io PRIVATE PkgConfig::JACK)
+    target_compile_definitions(beatloom_io PUBLIC BEATLOOM_HAVE_JACK=1)
+    message(STATUS "Beatloom: JACK backend enabled")
+  else()
+    message(STATUS "Beatloom: JACK not found, only the offline backend is built")
+  endif()
+endif()
