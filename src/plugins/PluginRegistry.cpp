@@ -143,7 +143,8 @@ std::vector<const PluginInfo*> PluginRegistry::search(const BrowserQuery& q) con
             continue;
         if (!q.includeBlocked && isBlocked(key))
             continue;
-        const auto hay = lower(p.name + " " + p.vendor + " " + p.category + " " + std::string(toString(p.format)));
+        const auto hay = lower(p.name + " " + p.vendor + " " + p.category + " " + std::string(toString(p.format)) +
+                               (p.bridge.empty() ? "" : " windows " + p.bridge));
         if (std::all_of(needles.begin(), needles.end(), [&](const std::string& w) { return hay.find(w) != std::string::npos; }))
             out.push_back(&p);
     }

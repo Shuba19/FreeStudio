@@ -43,7 +43,7 @@ static void usage()
     vinylUsage();
     midiUsage();
     rigUsage();
-    std::puts("\nplugins:\n       freestudio-cli plugins ...   scan, list and try LV2/CLAP plugins (run without args for help)");
+    std::puts("\nplugins:\n       freestudio-cli plugins ...   scan, list, try and play VST3/CLAP/LV2 plugins live (run without args for help)");
 }
 
 struct Options {

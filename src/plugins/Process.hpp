@@ -22,7 +22,8 @@ struct RunResult {
 };
 
 /// Runs a child, collects stdout, kills it (SIGKILL) after timeoutMs.
-RunResult runWithTimeout(const std::vector<std::string>& argv, int timeoutMs);
+/// keepStderr = false sends the child's stderr to /dev/null.
+RunResult runWithTimeout(const std::vector<std::string>& argv, int timeoutMs, bool keepStderr = true);
 
 /// "crashed (signal 11, SIGSEGV)", "timed out after 15 s", "exited with code 3".
 std::string describeFailure(const RunResult& r, int timeoutMs);

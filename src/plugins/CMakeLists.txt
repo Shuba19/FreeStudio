@@ -3,7 +3,7 @@
 # Two libraries on purpose:
 #   freestudio::plugins          what the DAW links: registry, scanner driver, sandbox client,
 #                              engine nodes, pack integration. Never loads plugin code.
-#   freestudio::plugin_hosting   format hosts (CLAP, LV2, VST3 discovery) and the sandbox server.
+#   freestudio::plugin_hosting   format hosts (CLAP, LV2, VST3) and the sandbox server.
 #                              Linked only into freestudio-plugin-host.
 
 add_library(freestudio_plugins
@@ -24,6 +24,10 @@ target_link_libraries(freestudio_plugins PUBLIC Threads::Threads)
 
 add_library(freestudio_plugin_hosting
   ClapHost.cpp
+  Vst3Host.cpp
+  Vst3Iids.cpp
+  ${PROJECT_SOURCE_DIR}/third_party/vst3/pluginterfaces/base/funknown.cpp
+  ${PROJECT_SOURCE_DIR}/third_party/vst3/pluginterfaces/base/coreiids.cpp
   PluginInstance.cpp
   ScanHelper.cpp
   SandboxHost.cpp
@@ -32,6 +36,13 @@ add_library(freestudio::plugin_hosting ALIAS freestudio_plugin_hosting)
 target_link_libraries(freestudio_plugin_hosting PUBLIC freestudio::plugins ${CMAKE_DL_LIBS})
 # CLAP headers are vendored (MIT, header-only); see third_party/clap/VENDORED.txt.
 target_include_directories(freestudio_plugin_hosting SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/third_party/clap/include)
+# VST3 interface headers are vendored (MIT since VST SDK 3.8); see third_party/vst3/VENDORED.txt.
+target_include_directories(freestudio_plugin_hosting SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/third_party/vst3)
+# The vendored SDK sources are third-party code: build them without our warning flags.
+set_source_files_properties(
+  ${PROJECT_SOURCE_DIR}/third_party/vst3/pluginterfaces/base/funknown.cpp
+  ${PROJECT_SOURCE_DIR}/third_party/vst3/pluginterfaces/base/coreiids.cpp
+  PROPERTIES COMPILE_OPTIONS "-w")
 
 if(FREESTUDIO_WITH_LV2)
   find_package(PkgConfig QUIET)
