@@ -3,6 +3,7 @@
 #include "freestudio/core/Project.hpp"
 #include "freestudio/engine/AudioGraph.hpp"
 #include "freestudio/engine/SpscQueue.hpp"
+#include "freestudio/engine/WorkerPool.hpp"
 #include "freestudio/midi/PadMode.hpp"
 #include "freestudio/plugins/SandboxedPlugin.hpp"
 #include "freestudio/rig/LiveInput.hpp"
@@ -42,7 +43,8 @@ using PluginLookup = std::function<std::shared_ptr<plugins::SandboxedPlugin>(con
 /// immutable snapshot and hands it over through a lock-free queue. Transport and notes go
 /// through a command queue. One MIDI thread may call pushMidi(). process() runs on the audio
 /// thread and never locks, allocates or frees. prepare() may run on the device watcher thread;
-/// it and the rig editing calls share a mutex the audio thread never touches.
+/// it and the rig editing calls share a mutex the audio thread never touches. Inside process(),
+/// mixer strips are computed in parallel on a WorkerPool; the result is the same bit for bit.
 class StudioNode final : public engine::Node {
 public:
     static constexpr int kMaxChannels = 128;
@@ -51,6 +53,11 @@ public:
     ~StudioNode() override;
     StudioNode(const StudioNode&) = delete;
     StudioNode& operator=(const StudioNode&) = delete;
+
+    /// How many threads compute the mixer, the audio thread included. 0 = automatic, 1 = no helpers
+    /// (what a new node starts with). Only while process() is not being called.
+    void setThreads(int threads);
+    [[nodiscard]] const engine::WorkerPool& workers() const noexcept { return *workers_; }
 
     // --- UI thread: project -------------------------------------------------------------
     /// Returns false when too many snapshots are in flight; call again from the next timer tick.
@@ -188,6 +195,7 @@ private:
     std::uint32_t maxFrames_ = 0;
 
     // Audio side
+    std::unique_ptr<engine::WorkerPool> workers_;
     Snapshot* current_ = nullptr;
     std::unique_ptr<State> state_;
 };

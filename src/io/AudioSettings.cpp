@@ -1,5 +1,7 @@
 #include "freestudio/io/AudioSettings.hpp"
 
+#include "freestudio/engine/WorkerPool.hpp"
+
 #include <charconv>
 #include <cstdlib>
 #include <filesystem>
@@ -76,7 +78,8 @@ std::string serializeAudioConfig(const AudioConfig& c)
       << "master=" << c.masterLeft + 1 << "," << c.masterRight + 1 << "\n"
       << "inputs=" << channelList(c.inputChannels) << "\n"
       << "exclusive=" << (c.exclusive ? "true" : "false") << "\n"
-      << "latency_correction=" << c.latencyCorrection << "\n";
+      << "latency_correction=" << c.latencyCorrection << "\n"
+      << "threads=" << c.threads << "\n";
     return o.str();
 }
 
@@ -127,6 +130,10 @@ AudioConfig parseAudioConfig(std::string_view text, std::string* warnings)
             c.exclusive = (val == "true" || val == "1" || val == "yes");
         } else if (key == "latency_correction") {
             ok = toNumber(val, c.latencyCorrection);
+        } else if (key == "threads") {
+            std::uint32_t t = 0;
+            ok = toNumber(val, t) && t <= engine::WorkerPool::kMaxThreads;
+            if (ok) c.threads = t;
         } else {
             ok = false;
         }

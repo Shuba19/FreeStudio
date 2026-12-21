@@ -1,22 +1,26 @@
 // The sequencer node, project file and offline render behind the main window.
 #include "check.hpp"
 #include "freestudio/io/WavWriter.hpp"
+#include "freestudio/rig/Presets.hpp"
 #include "freestudio/studio/ProjectFile.hpp"
 #include "freestudio/studio/Render.hpp"
 #include "freestudio/studio/StudioNode.hpp"
 #include "freestudio/studio/Templates.hpp"
 
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <new>
+#include <thread>
 
 using namespace freestudio;
 using namespace freestudio::studio;
 
 // Counts allocations while the "audio thread" runs, to hold process() to the real-time rule.
-static bool g_trap = false;
-static int g_allocs = 0;
+static std::atomic<bool> g_trap = false;   // the mixer threads count too
+static std::atomic<int> g_allocs = 0;
 void* operator new(std::size_t n)
 {
     if (g_trap)
@@ -587,6 +591,62 @@ void demoRenders()
         io::writeWavStereoFloat(path, out.left, out.right, 48000);
 }
 
+/// The demo beat with a guitar rig on every strip, extra strips, sends and automation.
+core::Project heavyMix()
+{
+    auto p = demoBeat();
+    const auto presets = rig::builtinPresets();
+    while (p.mixer.size() < 20) {
+        core::MixerInsert m;
+        m.name = "Extra";
+        m.reverbSend = 0.3f;
+        m.delaySend = 0.2f;
+        m.delayPan = -0.5f;
+        p.mixer.push_back(std::move(m));
+    }
+    for (std::size_t i = 1; i < p.mixer.size(); ++i)
+        p.mixer[i].rig = std::string(presets[i % presets.size()].json);
+    for (std::size_t i = 0; i < p.channels.size(); ++i)
+        if (i % 2 == 0)
+            p.channels[i].insert = static_cast<int>(core::kFixedInserts + i % 8);
+    p.mixer[3].automation.push_back({core::StripParam::Volume, true, {{0, 0.2f}, {4 * core::kBarTicks, 1.0f}}});
+    return p;
+}
+
+void threadsDoNotChangeTheSound()
+{
+    const auto p = heavyMix();
+    const auto play = [&](int threads) {
+        Rig t;
+        t.node.setThreads(threads);
+        CHECK(t.node.workers().threads() == threads);
+        for (int i = 0; i < 2000 && t.node.workers().usableThreads() != threads; ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        t.node.syncRigs(p);
+        t.node.publish(p, {true, {}}, t.bank);
+        t.node.play();
+        auto edited = p;
+        edited.mixer[4].volume = 0.4f;
+        edited.mixer[14].reverbSend = 0.9f;
+        edited.mixer.resize(16);
+        for (auto& c : edited.channels)
+            c.insert = std::min(c.insert, 15);
+        for (int i = 0; i < 12; ++i) {   // edits land while the strips are being shared out
+            t.run(kBlock * 100);
+            t.node.publish(i % 2 ? p : edited, {true, {}}, t.bank);
+            t.node.collectGarbage();
+        }
+        return std::pair(std::move(t.l), std::move(t.r));
+    };
+    const auto one = play(1);
+    double sum = 0;
+    for (const float x : one.first)
+        sum += static_cast<double>(std::abs(x));
+    CHECK(sum > 100.0);
+    for (const int threads : {2, 4, 7})
+        CHECK(play(threads) == one);   // bit for bit
+}
+
 } // namespace
 
 int main()
@@ -606,6 +666,7 @@ int main()
     deckFollowsTheHand();
     projectRoundTrip();
     demoRenders();
+    threadsDoNotChangeTheSound();
     CHECK(g_allocs == 0);
     TEST_MAIN_END();
 }

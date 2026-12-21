@@ -23,7 +23,7 @@ and `.fspack` import from the window. The window follows the mockup in `docs/des
 ```sh
 # Ubuntu/Debian. Every audio driver and Qt are optional; without them you get the
 # dummy/offline backends, the CLI and tests only.
-sudo apt install cmake ninja-build g++ libpipewire-0.3-dev libjack-jackd2-dev libasound2-dev qt6-base-dev liblilv-dev lv2-dev
+sudo apt install cmake ninja-build g++ libpipewire-0.3-dev libjack-jackd2-dev libasound2-dev libdbus-1-dev qt6-base-dev liblilv-dev lv2-dev
 # Optional: real plugins for the plugin tests and for trying things out.
 sudo apt install swh-lv2 dpf-plugins-vst3
 
@@ -134,6 +134,19 @@ freestudio-cli settings                                  # show ~/.config/freest
 
 Channels are 1-based on the command line and in the settings file, as printed on the interface.
 For real-time priority add yourself to the `audio` group (or install rtkit); the CLI says whether it got it.
+
+### CPU threads
+
+Mixer strips are computed in parallel: each strip with its channels, pedalboard and plugins is one task, shared out
+between the audio thread and its helpers. The reverb and delay buses follow, also side by side, and the master last.
+The sound is the same bit for bit whatever the number of threads.
+
+- **CPU threads** in the audio settings, or `threads=` in `audio.conf`: 0 is automatic (all cores but one, at most 8),
+  1 turns it off.
+- One strip is never split, so a single very heavy strip is as heavy as before. Small projects stay on one thread,
+  where waking others would cost more than it saves.
+- Helpers need the same real-time priority as the audio thread, from the `audio` group or rtkit (with libdbus). A
+  helper that cannot get it is left out; the audio settings show how many are in use.
 
 ## Guitar rig (pedalboard and amp heads)
 

@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cmath>
 #include <numbers>
+#include <numeric>
 
 namespace freestudio::studio {
 
@@ -17,6 +18,13 @@ using core::StripParam;
 namespace {
 
 constexpr std::uint32_t kNoGain = ~0u;
+/// Mixer work per block, in seconds, below which waking other threads costs more than it saves.
+constexpr float kWorthSharing = 150e-6f;
+
+float secondsSince(std::chrono::steady_clock::time_point begin) noexcept
+{
+    return std::chrono::duration<float>(std::chrono::steady_clock::now() - begin).count();
+}
 
 struct Gain {
     float l = 0.0f, r = 0.0f;
@@ -110,6 +118,7 @@ struct StudioNode::Snapshot {
     std::vector<Pattern> patterns;
     std::vector<Clip> clips;
     std::vector<Insert> inserts;     // as many as the project has strips, at least the fixed ones
+    bool independent = true;         // no plugin sits in two places, so strips may run at the same time
 };
 
 struct StudioNode::State {
@@ -132,10 +141,13 @@ struct StudioNode::State {
     std::array<Gain, kMaxChannels> channelGain{};
     std::array<StripInput, kMaxInserts> stripInput;
     std::array<Gain, kMaxInserts> insertGain{};
-    std::array<SendMatrix, kMaxInserts> reverb{}, delay{};
+    std::array<SendMatrix, kMaxInserts> reverb{}, delay{};       // at the end of the last block
+    std::array<SendMatrix, kMaxInserts> reverbTo{}, delayTo{};   // at the end of this one
     std::array<std::array<std::vector<float>, 2>, kMaxInserts> buses;
     std::size_t strips = 0;   // how many the last block had
-    std::array<std::vector<float>, 2> scratchIn, scratchOut;
+    std::array<std::array<std::vector<float>, 2>, engine::WorkerPool::kMaxThreads> scratch;   // one per thread
+    std::array<float, kMaxInserts> cost{};   // seconds each strip took in the last block
+    float work = 0.0f;                       // their sum, held at recent peaks
 
     std::array<PluginNote, 128> pluginNotes{};
     std::array<plugins::MidiEvent, 512> pluginMidi{};
@@ -156,7 +168,7 @@ struct StudioNode::State {
 
 // ------------------------------------------------------------------ control side
 
-StudioNode::StudioNode() : state_(std::make_unique<State>())
+StudioNode::StudioNode() : workers_(std::make_unique<engine::WorkerPool>(1)), state_(std::make_unique<State>())
 {
     for (auto& b : boards_)
         b = std::make_unique<rig::Pedalboard>();
@@ -178,6 +190,13 @@ StudioNode::~StudioNode()
     while (auto c = retiredControllers_.pop())
         delete *c;
     delete current_;
+}
+
+void StudioNode::setThreads(int threads)
+{
+    const int total = threads == 0 ? engine::WorkerPool::automaticThreads() : threads;
+    if (total != workers_->threads())
+        workers_ = std::make_unique<engine::WorkerPool>(total);
 }
 
 bool StudioNode::publish(const core::Project& project, const PlayOptions& options, SampleBank& bank,
@@ -317,6 +336,16 @@ bool StudioNode::publish(const core::Project& project, const PlayOptions& option
                 out.plugins.push_back(std::move(p));
     }
 
+    std::vector<const plugins::SandboxedPlugin*> used;
+    for (const auto& c : s->channels)
+        if (c.plugin)
+            used.push_back(c.plugin.get());
+    for (const auto& i : s->inserts)
+        for (const auto& p : i.plugins)
+            used.push_back(p.get());
+    std::sort(used.begin(), used.end());
+    s->independent = std::adjacent_find(used.begin(), used.end()) == used.end();
+
     if (!pending_.push(s.get()))
         return false;
     (void)s.release();
@@ -413,10 +442,9 @@ void StudioNode::prepare(double sampleRate, std::uint32_t maxFrames)
     for (auto& bus : st.buses)
         for (auto& side : bus)
             side.assign(maxFrames, 0.0f);
-    for (int c = 0; c < 2; ++c) {
-        st.scratchIn[static_cast<std::size_t>(c)].assign(maxFrames, 0.0f);
-        st.scratchOut[static_cast<std::size_t>(c)].assign(maxFrames, 0.0f);
-    }
+    for (auto& scratch : st.scratch)
+        for (auto& side : scratch)
+            side.assign(maxFrames, 0.0f);
     for (auto& b : boards_)
         b->prepare(sampleRate, maxFrames);
     deck.prepare(sampleRate);
@@ -690,21 +718,27 @@ void StudioNode::mix(const engine::ProcessContext& ctx, std::span<float> left, s
     const Snapshot& s = *current_;
     const auto n = ctx.frames;
 
-    // Channels into their inserts.
-    float* scratchOut[2] = {st.scratchOut[0].data(), st.scratchOut[1].data()};
-    for (std::size_t i = 0; i < s.channels.size(); ++i) {
+    const auto deckTo = static_cast<std::size_t>(std::clamp(deckInsert.load(std::memory_order_relaxed), 0,
+                                                             static_cast<int>(s.inserts.size()) - 1));
+    const int liveTo = liveInsert.load(std::memory_order_relaxed);
+    const auto isBus = [](std::size_t i) { return i == 0 || i == core::kReverbInsert || i == core::kDelayInsert; };
+
+    // play(), effects() and strip() touch only what belongs to their channel or strip, plus the
+    // scratch buffer of the thread they are on, so different strips can run at the same time.
+    // sum() writes to the shared buses and always runs here, in strip order.
+    const auto play = [&](std::size_t i, float* const* scratch) {
         const auto& ch = s.channels[i];
         auto& bus = st.buses[static_cast<std::size_t>(ch.insert)];
         const float from[2] = {st.channelGain[i].l, st.channelGain[i].r}, to[2] = {ch.gain.l, ch.gain.r};
         st.channelGain[i] = ch.gain;
         if (!ch.plugin) {
             st.voices.render(static_cast<int>(i), bus[0].data(), bus[1].data(), n, from, to);
-            continue;
+            return;
         }
         std::array<plugins::MidiEvent, 256> events;
         std::uint32_t count = 0;
         for (auto& note : st.pluginNotes) {
-            if (!note.active || note.channel != static_cast<std::int16_t>(i) || note.offIn == kHeld)
+            if (note.channel != static_cast<std::int16_t>(i) || !note.active || note.offIn == kHeld)
                 continue;
             if (note.offIn < static_cast<std::int32_t>(n)) {
                 if (count < events.size())
@@ -720,7 +754,7 @@ void StudioNode::mix(const engine::ProcessContext& ctx, std::span<float> left, s
         std::stable_sort(events.begin(), events.begin() + count, [](const auto& a, const auto& b) { return a.frame < b.frame; });
         plugins::ProcessBlock block;
         block.frames = n;
-        block.outputs = scratchOut;
+        block.outputs = scratch;
         block.midi = events.data();
         block.midiCount = count;
         block.transportPlaying = st.playing;
@@ -728,31 +762,11 @@ void StudioNode::mix(const engine::ProcessContext& ctx, std::span<float> left, s
         ch.plugin->process(block);
         for (std::uint32_t k = 0; k < n; ++k) {
             const float t = static_cast<float>(k) / static_cast<float>(n);
-            bus[0][k] += scratchOut[0][k] * (from[0] + (to[0] - from[0]) * t);
-            bus[1][k] += scratchOut[1][k] * (from[1] + (to[1] - from[1]) * t);
+            bus[0][k] += scratch[0][k] * (from[0] + (to[0] - from[0]) * t);
+            bus[1][k] += scratch[1][k] * (from[1] + (to[1] - from[1]) * t);
         }
-    }
-    st.pluginMidiCount = 0;
-
-    const auto deckTo = static_cast<std::size_t>(std::clamp(deckInsert.load(std::memory_order_relaxed), 0,
-                                                             static_cast<int>(s.inserts.size()) - 1));
-    deck.process(ctx.inputLeft, ctx.inputRight, st.buses[deckTo][0].data(), st.buses[deckTo][1].data(), n);
-    if (const int to = liveInsert.load(std::memory_order_relaxed); to >= 0 && static_cast<std::size_t>(to) < s.inserts.size()) {
-        auto& bus = st.buses[static_cast<std::size_t>(to)];
-        liveInput.process(ctx, std::span(bus[0].data(), n), std::span(bus[1].data(), n));
-    }
-
-    // Strips that were not there before start clean instead of gliding from old settings.
-    const auto count = s.inserts.size();
-    for (auto i = st.strips; i < count; ++i) {
-        st.stripInput[i].reset();
-        st.insertGain[i] = {};
-        st.reverb[i] = st.delay[i] = {};
-    }
-    st.strips = count;
-
-    // Every strip that can send, then the two send buses, then the master.
-    const auto strip = [&](std::size_t i) {
+    };
+    const auto effects = [&](std::size_t i, float* const* scratch) {
         auto& bus = st.buses[i];
         const auto& ins = s.inserts[i];
         float* l = bus[0].data();
@@ -766,21 +780,51 @@ void StudioNode::mix(const engine::ProcessContext& ctx, std::span<float> left, s
             block.frames = n;
             const float* in[2] = {l, r};
             block.inputs = in;
-            block.outputs = scratchOut;
+            block.outputs = scratch;
             block.transportPlaying = st.playing;
             block.tempoBpm = s.bpm;
             p->process(block);
-            std::copy_n(scratchOut[0], n, l);
-            std::copy_n(scratchOut[1], n, r);
+            std::copy_n(scratch[0], n, l);
+            std::copy_n(scratch[1], n, r);
         }
         const Gain from = st.insertGain[i], to = gainOf(value(StripParam::Volume), value(StripParam::Pan), ins.silent);
         st.insertGain[i] = to;
-        const SendMatrix rev0 = st.reverb[i], del0 = st.delay[i];
-        SendMatrix rev1, del1;
+        st.reverbTo[i] = st.delayTo[i] = {};
         if (ins.sends) {
-            rev1 = SendMatrix::of(value(StripParam::ReverbSend), value(StripParam::ReverbPan));
-            del1 = SendMatrix::of(value(StripParam::DelaySend), value(StripParam::DelayPan));
+            st.reverbTo[i] = SendMatrix::of(value(StripParam::ReverbSend), value(StripParam::ReverbPan));
+            st.delayTo[i] = SendMatrix::of(value(StripParam::DelaySend), value(StripParam::DelayPan));
         }
+        float peakL = 0.0f, peakR = 0.0f;
+        for (std::uint32_t k = 0; k < n; ++k) {
+            const float t = static_cast<float>(k) / static_cast<float>(n);
+            l[k] *= from.l + (to.l - from.l) * t;
+            r[k] *= from.r + (to.r - from.r) * t;
+            peakL = std::max(peakL, std::abs(l[k]));
+            peakR = std::max(peakR, std::abs(r[k]));
+        }
+        const auto hold = [](std::atomic<float>& a, float v) {
+            if (v > a.load(std::memory_order_relaxed))
+                a.store(v, std::memory_order_relaxed);
+        };
+        hold(tPeaks_[i * 2], peakL);
+        hold(tPeaks_[i * 2 + 1], peakR);
+    };
+    const auto strip = [&](std::size_t i, float* const* scratch) {
+        for (std::size_t c = 0; c < s.channels.size(); ++c)
+            if (static_cast<std::size_t>(s.channels[c].insert) == i)
+                play(c, scratch);
+        auto& bus = st.buses[i];
+        if (i == deckTo)
+            deck.process(ctx.inputLeft, ctx.inputRight, bus[0].data(), bus[1].data(), n);
+        if (liveTo >= 0 && i == static_cast<std::size_t>(liveTo))
+            liveInput.process(ctx, std::span(bus[0].data(), n), std::span(bus[1].data(), n));
+        if (!isBus(i))   // those wait for what the others send them
+            effects(i, scratch);
+    };
+    const auto sum = [&](std::size_t i) {
+        const float* l = st.buses[i][0].data();
+        const float* r = st.buses[i][1].data();
+        const SendMatrix rev0 = st.reverb[i], del0 = st.delay[i], rev1 = st.reverbTo[i], del1 = st.delayTo[i];
         st.reverb[i] = rev1;
         st.delay[i] = del1;
         const bool toVerb = !rev0.silent() || !rev1.silent(), toEcho = !del0.silent() || !del1.silent();
@@ -791,35 +835,63 @@ void StudioNode::mix(const engine::ProcessContext& ctx, std::span<float> left, s
         auto& master = st.buses[0];
         auto& verb = st.buses[core::kReverbInsert];
         auto& echo = st.buses[core::kDelayInsert];
-        float peakL = 0.0f, peakR = 0.0f;
         for (std::uint32_t k = 0; k < n; ++k) {
             const float t = static_cast<float>(k) / static_cast<float>(n);
-            l[k] *= from.l + (to.l - from.l) * t;
-            r[k] *= from.r + (to.r - from.r) * t;
-            peakL = std::max(peakL, std::abs(l[k]));
-            peakR = std::max(peakR, std::abs(r[k]));
             if (toVerb)
                 send(rev0, rev1, verb, k, t);
             if (toEcho)
                 send(del0, del1, echo, k, t);
-            if (i != 0) {
-                master[0][k] += l[k];
-                master[1][k] += r[k];
-            }
+            master[0][k] += l[k];
+            master[1][k] += r[k];
         }
-        const auto hold = [](std::atomic<float>& a, float v) {
-            if (v > a.load(std::memory_order_relaxed))
-                a.store(v, std::memory_order_relaxed);
-        };
-        hold(tPeaks_[i * 2], peakL);
-        hold(tPeaks_[i * 2 + 1], peakR);
     };
-    for (std::size_t i = 1; i < count; ++i)
-        if (i != core::kReverbInsert && i != core::kDelayInsert)
-            strip(i);
-    strip(core::kReverbInsert);
-    strip(core::kDelayInsert);
-    strip(0);
+
+    // Strips that were not there before start clean instead of gliding from old settings.
+    const auto count = s.inserts.size();
+    for (auto i = st.strips; i < count; ++i) {
+        st.stripInput[i].reset();
+        st.insertGain[i] = {};
+        st.reverb[i] = st.delay[i] = {};
+        st.cost[i] = 0.0f;
+    }
+    st.strips = count;
+
+    // The slowest strips of the last block go first, so none of them starts last and holds up the rest.
+    std::array<std::uint8_t, kMaxInserts> all;
+    const auto order = std::span(all).first(count);
+    std::iota(order.begin(), order.end(), std::uint8_t{0});
+    std::sort(order.begin(), order.end(), [&](auto a, auto b) { return st.cost[a] > st.cost[b]; });
+    st.cost = {};
+    const bool share = s.independent && st.work > kWorthSharing;
+    const auto forEach = [&](std::span<const std::uint8_t> strips, const auto& f) {
+        const auto one = [&](std::uint32_t task, int thread) {
+            const auto begin = std::chrono::steady_clock::now();
+            auto& own = st.scratch[static_cast<std::size_t>(thread)];
+            float* const scratch[2] = {own[0].data(), own[1].data()};
+            f(strips[task], scratch);
+            st.cost[strips[task]] += secondsSince(begin);
+        };
+        const auto tasks = static_cast<std::uint32_t>(strips.size());
+        if (share)
+            workers_->run(tasks, one);
+        else
+            for (std::uint32_t i = 0; i < tasks; ++i)
+                one(i, 0);
+    };
+
+    // Every strip, then the two send buses, then the master.
+    static constexpr std::array<std::uint8_t, 2> kSendBuses{core::kReverbInsert, core::kDelayInsert};
+    static constexpr std::array<std::uint8_t, 1> kMaster{0};
+    forEach(order, strip);
+    st.pluginMidiCount = 0;
+    for (std::size_t i = 0; i < count; ++i)
+        if (!isBus(i))
+            sum(i);
+    forEach(kSendBuses, effects);
+    for (const auto i : kSendBuses)
+        sum(i);
+    forEach(kMaster, effects);
+    st.work = std::max(std::accumulate(st.cost.begin(), st.cost.end(), 0.0f), st.work * 0.99f);
 
     auto& master = st.buses[0];
     for (std::uint32_t k = 0; k < n; ++k) {

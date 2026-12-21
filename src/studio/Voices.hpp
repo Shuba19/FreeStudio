@@ -44,6 +44,7 @@ public:
     void cutGroup(int group, int exceptChannel, std::uint32_t frame) noexcept;
 
     /// Adds the voices of one channel, with a gain ramp across the block. Returns true if any sounded.
+    /// Different channels may render on different threads at the same time.
     bool render(int channel, float* left, float* right, std::uint32_t frames, const float gainFrom[2],
                 const float gainTo[2]) noexcept;
     [[nodiscard]] bool anyActive() const noexcept;

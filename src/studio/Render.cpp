@@ -8,7 +8,7 @@ namespace freestudio::studio {
 
 RenderResult renderProject(const core::Project& project, PlayOptions options, SampleBank& bank,
                            const plugins::PluginRegistry& registry, double sampleRate, double tailSeconds,
-                           const std::function<bool(double)>& progress)
+                           const std::function<bool(double)>& progress, int threads)
 {
     constexpr std::uint32_t kBlock = 256;
     RenderResult out;
@@ -19,6 +19,7 @@ RenderResult renderProject(const core::Project& project, PlayOptions options, Sa
     core::Project song = project;
     song.loopStart = song.loopEnd = 0;
     StudioNode node;
+    node.setThreads(threads);
     PluginRack rack(node, registry, 5000);   // nothing has to keep up with a sound card here
     node.prepare(sampleRate, kBlock);
     for (const auto& p : rack.sync(song))

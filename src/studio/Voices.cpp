@@ -156,7 +156,7 @@ bool VoicePool::render(int channel, float* left, float* right, std::uint32_t fra
     const auto sr = static_cast<float>(sampleRate_);
 
     for (auto& v : voices_) {
-        if (!v.active || v.channel != channel)
+        if (v.channel != channel || !v.active)   // in this order: other channels may be rendering right now
             continue;
         sounded = true;
         for (std::uint32_t i = 0; i < frames; ++i) {

@@ -143,6 +143,7 @@ int main()
         c.inputChannels = {0, 1};
         c.exclusive = true;
         c.latencyCorrection = -37;
+        c.threads = 3;
         const auto back = io::parseAudioConfig(io::serializeAudioConfig(c));
         CHECK(back == c);
 

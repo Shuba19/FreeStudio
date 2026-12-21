@@ -10,6 +10,7 @@ option(FREESTUDIO_BUILD_TESTS "Build unit tests" ON)
 option(FREESTUDIO_WITH_PIPEWIRE "Build the native PipeWire backend if libpipewire is found" ON)
 option(FREESTUDIO_WITH_JACK  "Build the JACK audio backend if JACK is found" ON)
 option(FREESTUDIO_WITH_ALSA  "Build the ALSA audio and MIDI backends if alsa-lib is found" ON)
+option(FREESTUDIO_WITH_RTKIT "Ask rtkit for real-time priority if libdbus is found" ON)
 option(FREESTUDIO_WITH_QT    "Build the Qt 6 GUI if Qt 6 is found" ON)
 option(FREESTUDIO_WITH_LV2   "Host LV2 plugins if lilv is found" ON)
 

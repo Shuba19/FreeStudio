@@ -15,6 +15,7 @@ namespace freestudio::io {
 ///   buffer=128
 ///   master=3,4          (1-based, as printed on the interface)
 ///   inputs=1,2
+///   threads=0            (mixer threads; 0 = automatic, 1 = no multithreading)
 /// Unknown keys are ignored so newer files still load.
 [[nodiscard]] std::string serializeAudioConfig(const AudioConfig& config);
 [[nodiscard]] AudioConfig parseAudioConfig(std::string_view text, std::string* warnings = nullptr);

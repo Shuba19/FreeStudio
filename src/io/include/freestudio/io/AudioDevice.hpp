@@ -57,6 +57,8 @@ struct AudioConfig {
     /// Measured round trip minus reported round trip, in frames (from the latency test).
     /// Recording shifts takes earlier by reported + this, so they line up with the beat.
     std::int32_t latencyCorrection = 0;
+    /// Threads that compute the mixer: 0 = automatic, 1 = only the audio thread.
+    std::uint32_t threads = 0;
 
     /// Highest output channel index used + 1, at least 2.
     [[nodiscard]] std::uint32_t outputChannelCount() const noexcept;
