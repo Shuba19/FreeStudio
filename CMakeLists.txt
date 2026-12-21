@@ -18,6 +18,7 @@ add_subdirectory(src/core)
 add_subdirectory(src/engine)
 add_subdirectory(src/packages)
 add_subdirectory(src/io)
+add_subdirectory(src/vinyl)
 add_subdirectory(src/app)
 
 if(BEATLOOM_BUILD_TESTS)

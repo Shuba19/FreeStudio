@@ -1,5 +1,5 @@
 # Audio I/O backends behind one interface, plus file writers.
-add_library(beatloom_io OfflineBackend.cpp WavWriter.cpp)
+add_library(beatloom_io OfflineBackend.cpp WavWriter.cpp WavReader.cpp)
 add_library(beatloom::io ALIAS beatloom_io)
 target_include_directories(beatloom_io PUBLIC include)
 target_link_libraries(beatloom_io PUBLIC beatloom::engine)

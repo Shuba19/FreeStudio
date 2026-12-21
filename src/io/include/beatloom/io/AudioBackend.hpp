@@ -28,6 +28,9 @@ public:
     [[nodiscard]] double sampleRate() const override { return sampleRate_; }
     [[nodiscard]] std::string name() const override { return "offline"; }
 
+    /// Optional stereo input fed to the graph block by block (zero-padded if shorter).
+    void setInput(std::vector<float> left, std::vector<float> right);
+
     [[nodiscard]] const std::vector<float>& left() const { return left_; }
     [[nodiscard]] const std::vector<float>& right() const { return right_; }
 
@@ -36,11 +39,14 @@ private:
     std::uint32_t blockSize_;
     std::uint64_t totalFrames_;
     std::vector<float> left_, right_;
+    std::vector<float> inLeft_, inRight_;
 };
 
 #ifdef BEATLOOM_HAVE_JACK
 /// Real-time backend via the JACK API (also served by PipeWire).
-std::unique_ptr<AudioBackend> makeJackBackend(const std::string& clientName);
+/// With withInputs, also registers in_L/in_R and connects them to the first two
+/// physical capture ports (e.g. a turntable on the interface's line or phono inputs).
+std::unique_ptr<AudioBackend> makeJackBackend(const std::string& clientName, bool withInputs = false);
 #endif
 
 } // namespace beatloom::io

@@ -12,6 +12,10 @@ namespace beatloom::engine {
 struct ProcessContext {
     double sampleRate = 48000.0;
     std::uint32_t frames = 0;
+    /// Stereo audio input for this block (e.g. a turntable on the line inputs).
+    /// Empty when the backend has no inputs. Same length as the output block when present.
+    std::span<const float> inputLeft{};
+    std::span<const float> inputRight{};
 };
 
 /// A node in the audio graph: an instrument, an effect or the master bus.
@@ -53,6 +57,9 @@ public:
 
     /// Called from the audio callback. Real-time safe.
     void process(std::span<float> left, std::span<float> right) noexcept;
+    /// Same, with a stereo input block handed to every node through ProcessContext.
+    void process(std::span<float> left, std::span<float> right,
+                 std::span<const float> inLeft, std::span<const float> inRight) noexcept;
 
     /// UI-thread side of the command queue.
     bool send(const EngineCommand& cmd) noexcept { return commands_.push(cmd); }

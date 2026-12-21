@@ -19,6 +19,7 @@ ctest --test-dir build --output-on-failure
 ./build/src/app/beatloom-cli render tone.wav 2   # offline render to WAV
 ./build/src/app/beatloom-cli play 2              # live, through JACK or PipeWire-JACK
 ./build/src/app/beatloom                         # placeholder Qt window
+./build/src/app/beatloom-cli scratch loop.wav serato_2a   # scratch a sample with a timecode record
 ```
 
 ## Layout
@@ -29,6 +30,7 @@ ctest --test-dir build --output-on-failure
 | `src/engine` | Real-time engine | Lock-free SPSC queue, audio graph, built-in nodes. No locks or allocation in `process()`. |
 | `src/packages` | `.blpack` packs | Manifest model and validation (IDs, versions, zip-slip, blocked executables). |
 | `src/io` | Audio I/O | `AudioBackend` interface, offline renderer, JACK backend, WAV writer. |
+| `src/vinyl` | Turntable vinyl control | Timecode formats, decoder, scratch deck. See `docs/turntable-vinyl-control.md`. |
 | `src/app` | Apps | `beatloom-cli` and the Qt GUI. |
 | `tests` | Unit tests | Plain CTest executables; move to Catch2 as they grow. |
 
