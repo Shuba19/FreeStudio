@@ -1,10 +1,10 @@
 {
-  "format": "beatloom-controller",
+  "format": "freestudio-controller",
   "formatVersion": 1,
   "id": "com.akaipro.mpd218",
   "name": "Akai MPD218",
   "vendor": "Akai Professional",
-  "_note": "Factory preset 1 values from memory, NOT yet checked on hardware. Verify with: beatloom-cli midi monitor",
+  "_note": "Factory preset 1 values from memory, NOT yet checked on hardware. Verify with: freestudio-cli midi monitor",
   "match": {"portName": ["MPD218"]},
   "pads": {
     "channel": 10,

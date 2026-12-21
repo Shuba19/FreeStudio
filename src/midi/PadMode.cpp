@@ -1,9 +1,9 @@
-#include "beatloom/midi/PadMode.hpp"
+#include "freestudio/midi/PadMode.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-namespace beatloom::midi {
+namespace freestudio::midi {
 
 namespace {
 constexpr core::Ticks kRateTicks[kRepeatRateCount] = {960, 480, 320, 240, 160, 120, 80};
@@ -374,4 +374,4 @@ void recordHit(core::Pattern& pattern, const std::string& channelId, TickPos tic
               [](const core::Note& a, const core::Note& b) { return a.start < b.start; });
 }
 
-} // namespace beatloom::midi
+} // namespace freestudio::midi

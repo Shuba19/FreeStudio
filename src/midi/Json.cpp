@@ -1,10 +1,10 @@
-#include "beatloom/midi/Json.hpp"
+#include "freestudio/midi/Json.hpp"
 
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
-namespace beatloom::midi::json {
+namespace freestudio::midi::json {
 
 namespace {
 const Value kNull{};
@@ -315,4 +315,4 @@ std::optional<Value> parse(std::string_view text, ParseError* err)
     return Parser(text).run(err);
 }
 
-} // namespace beatloom::midi::json
+} // namespace freestudio::midi::json

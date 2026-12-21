@@ -1,6 +1,6 @@
-// The plugin side of the sandbox: runs inside beatloom-plugin-host, one plugin per process.
-#include "beatloom/plugins/HostProcess.hpp"
-#include "beatloom/plugins/SandboxProtocol.hpp"
+// The plugin side of the sandbox: runs inside freestudio-plugin-host, one plugin per process.
+#include "freestudio/plugins/HostProcess.hpp"
+#include "freestudio/plugins/SandboxProtocol.hpp"
 
 #include <atomic>
 #include <cerrno>
@@ -15,7 +15,7 @@
 #include <thread>
 #include <unistd.h>
 
-namespace beatloom::plugins {
+namespace freestudio::plugins {
 
 using sandbox::SharedBlock;
 
@@ -171,13 +171,13 @@ int runSandboxHost()
 
     void* mem = mmap(nullptr, sizeof(SharedBlock), PROT_READ | PROT_WRITE, MAP_SHARED, sandbox::kShmFd, 0);
     if (mem == MAP_FAILED) {
-        std::fprintf(stderr, "beatloom-plugin-host: no shared memory on fd %d\n", sandbox::kShmFd);
+        std::fprintf(stderr, "freestudio-plugin-host: no shared memory on fd %d\n", sandbox::kShmFd);
         return 2;
     }
     HostState hs;
     hs.shared = static_cast<SharedBlock*>(mem);
     if (hs.shared->magic != sandbox::kMagic || hs.shared->version != sandbox::kVersion) {
-        std::fprintf(stderr, "beatloom-plugin-host: protocol mismatch (stale helper binary?)\n");
+        std::fprintf(stderr, "freestudio-plugin-host: protocol mismatch (stale helper binary?)\n");
         return 2;
     }
 
@@ -220,4 +220,4 @@ int runSandboxHost()
     return 0;
 }
 
-} // namespace beatloom::plugins
+} // namespace freestudio::plugins

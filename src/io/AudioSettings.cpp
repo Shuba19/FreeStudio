@@ -1,4 +1,4 @@
-#include "beatloom/io/AudioSettings.hpp"
+#include "freestudio/io/AudioSettings.hpp"
 
 #include <charconv>
 #include <cstdlib>
@@ -6,7 +6,7 @@
 #include <fstream>
 #include <sstream>
 
-namespace beatloom::io {
+namespace freestudio::io {
 
 namespace {
 
@@ -66,7 +66,7 @@ std::optional<std::vector<std::uint32_t>> parseChannelList(std::string_view text
 std::string serializeAudioConfig(const AudioConfig& c)
 {
     std::ostringstream o;
-    o << "# Beatloom audio settings. Channels are 1-based, as printed on the interface.\n"
+    o << "# FreeStudio audio settings. Channels are 1-based, as printed on the interface.\n"
       << "backend=" << toString(c.backend) << "\n"
       << "output=" << c.outputDevice << "\n"
       << "input=" << c.inputDevice << "\n"
@@ -145,7 +145,7 @@ std::string defaultAudioSettingsPath()
         base = std::filesystem::path(home) / ".config";
     else
         base = ".";
-    return (base / "beatloom" / "audio.conf").string();
+    return (base / "freestudio" / "audio.conf").string();
 }
 
 std::optional<AudioConfig> loadAudioConfig(const std::string& path)
@@ -176,4 +176,4 @@ bool saveAudioConfig(const std::string& path, const AudioConfig& config)
     return !ec;
 }
 
-} // namespace beatloom::io
+} // namespace freestudio::io

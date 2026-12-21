@@ -1,9 +1,9 @@
-#include "beatloom/core/Project.hpp"
+#include "freestudio/core/Project.hpp"
 #include "check.hpp"
 
 #include <cmath>
 
-using namespace beatloom::core;
+using namespace freestudio::core;
 
 int main()
 {

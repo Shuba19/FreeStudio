@@ -7,7 +7,7 @@
 // to the playback callback, which runs the engine. Both streams are driven by the same
 // graph clock when they sit on the same card, so the FIFO only absorbs scheduling order.
 
-#include "beatloom/io/AudioBackend.hpp"
+#include "freestudio/io/AudioBackend.hpp"
 #include "IoInternal.hpp"
 
 #include <pipewire/extensions/metadata.h>
@@ -22,7 +22,7 @@
 #include <mutex>
 #include <string>
 
-namespace beatloom::io {
+namespace freestudio::io {
 
 namespace {
 
@@ -250,7 +250,7 @@ public:
         if (!actual_.inputChannels.empty() && actual_.inputDevice.empty())
             actual_.inputDevice = actual_.outputDevice;
 
-        loop_ = pw_thread_loop_new("beatloom-pw", nullptr);
+        loop_ = pw_thread_loop_new("freestudio-pw", nullptr);
         if (!loop_ || pw_thread_loop_start(loop_) != 0)
             return failClose("pipewire: could not start the event loop");
         pw_thread_loop_lock(loop_);
@@ -368,7 +368,7 @@ private:
             PW_KEY_MEDIA_TYPE, "Audio",
             PW_KEY_MEDIA_CATEGORY, playback ? "Playback" : "Capture",
             PW_KEY_MEDIA_ROLE, "Production",
-            PW_KEY_APP_NAME, "Beatloom",
+            PW_KEY_APP_NAME, "FreeStudio",
             PW_KEY_NODE_NAME, (actual_.clientName + (playback ? "-out" : "-in")).c_str(),
             PW_KEY_NODE_LATENCY, quantum.c_str(),
             PW_KEY_NODE_RATE, ("1/" + std::to_string(rate)).c_str(),
@@ -387,7 +387,7 @@ private:
         if (channels > 2)
             pw_properties_set(props, "channelmix.disable", "true");
 
-        s.stream = pw_stream_new(core_, playback ? "beatloom-playback" : "beatloom-capture", props);
+        s.stream = pw_stream_new(core_, playback ? "freestudio-playback" : "freestudio-capture", props);
         if (!s.stream)
             return fail("pipewire: could not create stream");
 
@@ -537,4 +537,4 @@ bool detail::pipewireAvailable()
     return ok;
 }
 
-} // namespace beatloom::io
+} // namespace freestudio::io

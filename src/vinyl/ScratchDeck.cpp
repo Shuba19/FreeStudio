@@ -1,8 +1,8 @@
-#include "beatloom/vinyl/ScratchDeck.hpp"
+#include "freestudio/vinyl/ScratchDeck.hpp"
 
 #include <cmath>
 
-namespace beatloom::vinyl {
+namespace freestudio::vinyl {
 
 ScratchDeck::ScratchDeck(std::shared_ptr<const TimecodeLookup> lookup, std::shared_ptr<const DeckSample> sample,
                          DecoderSettings settings)
@@ -67,4 +67,4 @@ void ScratchDeck::process(const engine::ProcessContext& ctx, std::span<float> le
     tLevel_.store(decoder_.level(), std::memory_order_relaxed);
 }
 
-} // namespace beatloom::vinyl
+} // namespace freestudio::vinyl

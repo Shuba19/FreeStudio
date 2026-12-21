@@ -1,4 +1,4 @@
-#include "beatloom/plugins/PluginRegistry.hpp"
+#include "freestudio/plugins/PluginRegistry.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -9,7 +9,7 @@
 
 namespace fs = std::filesystem;
 
-namespace beatloom::plugins {
+namespace freestudio::plugins {
 
 namespace {
 
@@ -156,17 +156,17 @@ std::vector<const PluginInfo*> PluginRegistry::search(const BrowserQuery& q) con
     return out;
 }
 
-std::string PluginRegistry::defaultCachePath() { return xdgDir("XDG_CACHE_HOME", ".cache") + "/beatloom/plugin-cache.tsv"; }
-std::string PluginRegistry::defaultPrefsPath() { return xdgDir("XDG_CONFIG_HOME", ".config") + "/beatloom/plugins.tsv"; }
+std::string PluginRegistry::defaultCachePath() { return xdgDir("XDG_CACHE_HOME", ".cache") + "/freestudio/plugin-cache.tsv"; }
+std::string PluginRegistry::defaultPrefsPath() { return xdgDir("XDG_CONFIG_HOME", ".config") + "/freestudio/plugins.tsv"; }
 
 // Cache format, one record per line:
-//   beatloom-plugin-cache <version>
+//   freestudio-plugin-cache <version>
 //   stamp <format> <path> <mtime>
 //   plugin <fields...>                   (see serialize())
 //   failure <format> <path> <reason>
 bool PluginRegistry::saveCache(const std::string& path) const
 {
-    std::string s = "beatloom-plugin-cache\t" + std::to_string(kCacheVersion) + "\n";
+    std::string s = "freestudio-plugin-cache\t" + std::to_string(kCacheVersion) + "\n";
     for (const auto& [k, v] : stamps_) {
         const auto bar = k.find('|');
         s += "stamp\t" + k.substr(0, bar) + "\t" + escapeField(k.substr(bar + 1)) + "\t" + std::to_string(v) + "\n";
@@ -184,7 +184,7 @@ bool PluginRegistry::loadCache(const std::string& path)
     if (!in)
         return false;
     std::string line;
-    if (!std::getline(in, line) || line != "beatloom-plugin-cache\t" + std::to_string(kCacheVersion))
+    if (!std::getline(in, line) || line != "freestudio-plugin-cache\t" + std::to_string(kCacheVersion))
         return false;  // unknown version: rescan from scratch
     plugins_.clear();
     failures_.clear();
@@ -209,7 +209,7 @@ bool PluginRegistry::loadCache(const std::string& path)
 
 bool PluginRegistry::savePrefs(const std::string& path) const
 {
-    std::string s = "beatloom-plugin-prefs\t1\n";
+    std::string s = "freestudio-plugin-prefs\t1\n";
     for (const auto& k : favorites_)
         s += "favorite\t" + escapeField(k) + "\n";
     for (const auto& k : blocked_)
@@ -238,4 +238,4 @@ bool PluginRegistry::loadPrefs(const std::string& path)
     return true;
 }
 
-} // namespace beatloom::plugins
+} // namespace freestudio::plugins

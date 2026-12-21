@@ -1,9 +1,9 @@
-#include "beatloom/plugins/PluginInstance.hpp"
+#include "freestudio/plugins/PluginInstance.hpp"
 
-#include "beatloom/plugins/ClapHost.hpp"
-#include "beatloom/plugins/Lv2Host.hpp"
+#include "freestudio/plugins/ClapHost.hpp"
+#include "freestudio/plugins/Lv2Host.hpp"
 
-namespace beatloom::plugins {
+namespace freestudio::plugins {
 
 std::unique_ptr<PluginInstance> loadPlugin(PluginFormat format, const std::string& id, const std::string& path,
                                            std::string& error)
@@ -19,4 +19,4 @@ std::unique_ptr<PluginInstance> loadPlugin(PluginFormat format, const std::strin
     return nullptr;
 }
 
-} // namespace beatloom::plugins
+} // namespace freestudio::plugins

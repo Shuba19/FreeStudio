@@ -1,9 +1,9 @@
-#include "beatloom/io/AudioDevice.hpp"
+#include "freestudio/io/AudioDevice.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-namespace beatloom::io {
+namespace freestudio::io {
 
 std::string_view toString(BackendKind kind) noexcept
 {
@@ -75,4 +75,4 @@ std::uint32_t nearestBuffer(const std::vector<std::uint32_t>& options, std::uint
     });
 }
 
-} // namespace beatloom::io
+} // namespace freestudio::io

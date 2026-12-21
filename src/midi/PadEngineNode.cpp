@@ -1,10 +1,10 @@
-#include "beatloom/midi/PadEngineNode.hpp"
+#include "freestudio/midi/PadEngineNode.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
-namespace beatloom::midi {
+namespace freestudio::midi {
 
 namespace {
 /// One synthesized sound per channel (0-15, repeating). Rough GM-drum stand-ins for keys 36-51.
@@ -139,4 +139,4 @@ void PadEngineNode::process(const engine::ProcessContext& ctx, std::span<float> 
     for (std::size_t k = 0; k < n; ++k) ledOut_.push(leds[k]);
 }
 
-} // namespace beatloom::midi
+} // namespace freestudio::midi

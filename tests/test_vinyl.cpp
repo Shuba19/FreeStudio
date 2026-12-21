@@ -1,8 +1,8 @@
-#include "beatloom/engine/AudioGraph.hpp"
-#include "beatloom/io/AudioBackend.hpp"
-#include "beatloom/vinyl/ScratchDeck.hpp"
-#include "beatloom/vinyl/TimecodeDecoder.hpp"
-#include "beatloom/vinyl/TimecodeGenerator.hpp"
+#include "freestudio/engine/AudioGraph.hpp"
+#include "freestudio/io/AudioBackend.hpp"
+#include "freestudio/vinyl/ScratchDeck.hpp"
+#include "freestudio/vinyl/TimecodeDecoder.hpp"
+#include "freestudio/vinyl/TimecodeGenerator.hpp"
 #include "check.hpp"
 
 #include <cmath>
@@ -11,8 +11,8 @@
 #include <random>
 #include <vector>
 
-using namespace beatloom;
-using namespace beatloom::vinyl;
+using namespace freestudio;
+using namespace freestudio::vinyl;
 
 namespace {
 

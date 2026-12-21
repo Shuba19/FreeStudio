@@ -1,4 +1,4 @@
-#include "beatloom/midi/ControllerProfile.hpp"
+#include "freestudio/midi/ControllerProfile.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -6,7 +6,7 @@
 #include <fstream>
 #include <sstream>
 
-namespace beatloom::midi {
+namespace freestudio::midi {
 
 namespace {
 
@@ -298,7 +298,7 @@ std::optional<ControllerProfile> loadProfile(const std::filesystem::path& file, 
 ControllerProfile genericPadProfile()
 {
     ControllerProfile p;
-    p.id = "org.beatloom.generic-pads";
+    p.id = "org.freestudio.generic-pads";
     p.name = "Generic pad controller";
     p.padChannel = kAnyChannel;
     std::array<std::uint8_t, kPadsPerBank> notes{};
@@ -335,13 +335,13 @@ int ProfileLibrary::loadDirectory(const std::filesystem::path& dir, std::vector<
 std::vector<std::filesystem::path> ProfileLibrary::defaultDirectories()
 {
     std::vector<std::filesystem::path> dirs;
-    if (const char* env = std::getenv("BEATLOOM_CONTROLLER_DIR"); env && *env) dirs.emplace_back(env);
+    if (const char* env = std::getenv("FREESTUDIO_CONTROLLER_DIR"); env && *env) dirs.emplace_back(env);
     if (const char* xdg = std::getenv("XDG_DATA_HOME"); xdg && *xdg)
-        dirs.emplace_back(std::filesystem::path(xdg) / "beatloom" / "controllers");
+        dirs.emplace_back(std::filesystem::path(xdg) / "freestudio" / "controllers");
     else if (const char* home = std::getenv("HOME"); home && *home)
-        dirs.emplace_back(std::filesystem::path(home) / ".local" / "share" / "beatloom" / "controllers");
-#ifdef BEATLOOM_BUNDLED_CONTROLLER_DIR
-    dirs.emplace_back(BEATLOOM_BUNDLED_CONTROLLER_DIR);
+        dirs.emplace_back(std::filesystem::path(home) / ".local" / "share" / "freestudio" / "controllers");
+#ifdef FREESTUDIO_BUNDLED_CONTROLLER_DIR
+    dirs.emplace_back(FREESTUDIO_BUNDLED_CONTROLLER_DIR);
 #endif
     return dirs;
 }
@@ -377,4 +377,4 @@ const ControllerProfile* ProfileLibrary::byId(std::string_view id) const
     return nullptr;
 }
 
-} // namespace beatloom::midi
+} // namespace freestudio::midi

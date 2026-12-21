@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <cstring>
 
-namespace beatloom::io::detail {
+namespace freestudio::io::detail {
 
 enum class SampleFormat : std::uint8_t { Float32, Int32, Int24In32, Int24Packed, Int16 };
 
@@ -99,4 +99,4 @@ inline void deinterleave(const void* src, std::uint32_t deviceChannels, const st
     }
 }
 
-} // namespace beatloom::io::detail
+} // namespace freestudio::io::detail

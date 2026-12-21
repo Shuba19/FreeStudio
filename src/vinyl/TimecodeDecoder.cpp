@@ -1,9 +1,9 @@
-#include "beatloom/vinyl/TimecodeDecoder.hpp"
+#include "freestudio/vinyl/TimecodeDecoder.hpp"
 
 #include <cmath>
 #include <numbers>
 
-namespace beatloom::vinyl {
+namespace freestudio::vinyl {
 
 TimecodeDecoder::TimecodeDecoder(std::shared_ptr<const TimecodeLookup> lookup, DecoderSettings settings)
     : lookup_(std::move(lookup)), settings_(settings)
@@ -155,4 +155,4 @@ void TimecodeDecoder::readBit(float amplitude, bool forwards) noexcept
     locked_ = true;
 }
 
-} // namespace beatloom::vinyl
+} // namespace freestudio::vinyl

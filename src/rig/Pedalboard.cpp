@@ -1,9 +1,9 @@
-#include "beatloom/rig/Pedalboard.hpp"
+#include "freestudio/rig/Pedalboard.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-namespace beatloom::rig {
+namespace freestudio::rig {
 
 namespace {
 constexpr std::uint64_t kMaxInFlight = 60; // below both queue capacities (64, one slot kept empty)
@@ -210,4 +210,4 @@ void PedalboardNode::process(const engine::ProcessContext& ctx, std::span<float>
     }
 }
 
-} // namespace beatloom::rig
+} // namespace freestudio::rig

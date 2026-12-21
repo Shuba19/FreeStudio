@@ -2,11 +2,11 @@
 // loopback with the latency probe, and the device manager's fallback, loss and reconnect.
 // Runs without any sound card. Real ALSA is exercised through alsa-lib's "null" PCM when present.
 
-#include "beatloom/engine/AudioGraph.hpp"
-#include "beatloom/io/AudioBackend.hpp"
-#include "beatloom/io/AudioDeviceManager.hpp"
-#include "beatloom/io/AudioSettings.hpp"
-#include "beatloom/io/LatencyProbe.hpp"
+#include "freestudio/engine/AudioGraph.hpp"
+#include "freestudio/io/AudioBackend.hpp"
+#include "freestudio/io/AudioDeviceManager.hpp"
+#include "freestudio/io/AudioSettings.hpp"
+#include "freestudio/io/LatencyProbe.hpp"
 #include "IoInternal.hpp"
 #include "SampleFormat.hpp"
 #include "check.hpp"
@@ -17,7 +17,7 @@
 #include <memory>
 #include <thread>
 
-using namespace beatloom;
+using namespace freestudio;
 using namespace std::chrono_literals;
 
 namespace {
@@ -370,7 +370,7 @@ int main()
         CHECK(m.waitingForDevice()); // stays on dummy when auto-reconnect is off
     }
 
-#ifdef BEATLOOM_HAVE_ALSA
+#ifdef FREESTUDIO_HAVE_ALSA
     // ---- real ALSA code path against alsa-lib's "null" PCM (skipped if the config lacks it)
     {
         auto b = io::makeAlsaBackend();

@@ -1,9 +1,9 @@
-#include "beatloom/io/WavWriter.hpp"
+#include "freestudio/io/WavWriter.hpp"
 
 #include <cstdint>
 #include <fstream>
 
-namespace beatloom::io {
+namespace freestudio::io {
 
 namespace {
 template <typename T>
@@ -43,4 +43,4 @@ bool writeWavStereoFloat(const std::string& path, const std::vector<float>& left
     return static_cast<bool>(out);
 }
 
-} // namespace beatloom::io
+} // namespace freestudio::io

@@ -1,7 +1,7 @@
-#include "beatloom/plugins/SandboxedPlugin.hpp"
+#include "freestudio/plugins/SandboxedPlugin.hpp"
 
 #include "Process.hpp"
-#include "beatloom/plugins/SandboxProtocol.hpp"
+#include "freestudio/plugins/SandboxProtocol.hpp"
 
 #include <cerrno>
 #include <chrono>
@@ -14,7 +14,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-namespace beatloom::plugins {
+namespace freestudio::plugins {
 
 using sandbox::SharedBlock;
 
@@ -96,7 +96,7 @@ SandboxedPlugin::~SandboxedPlugin() { stopHost(); }
 
 bool SandboxedPlugin::startHost(std::string& error)
 {
-    shmFd_ = memfd_create("beatloom-plugin", MFD_CLOEXEC);
+    shmFd_ = memfd_create("freestudio-plugin", MFD_CLOEXEC);
     if (shmFd_ < 0 || ftruncate(shmFd_, sizeof(SharedBlock)) != 0) {
         error = std::string("shared memory: ") + std::strerror(errno);
         return false;
@@ -484,4 +484,4 @@ void SandboxedPlugin::process(const ProcessBlock& b) noexcept
     }
 }
 
-} // namespace beatloom::plugins
+} // namespace freestudio::plugins

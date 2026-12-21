@@ -1,11 +1,11 @@
-#include "beatloom/engine/AudioGraph.hpp"
-#include "beatloom/io/AudioBackend.hpp"
-#include "beatloom/rig/Catalog.hpp"
-#include "beatloom/rig/ChainPreset.hpp"
-#include "beatloom/rig/DemoGuitar.hpp"
-#include "beatloom/rig/MiniJson.hpp"
-#include "beatloom/rig/Pedalboard.hpp"
-#include "beatloom/rig/Presets.hpp"
+#include "freestudio/engine/AudioGraph.hpp"
+#include "freestudio/io/AudioBackend.hpp"
+#include "freestudio/rig/Catalog.hpp"
+#include "freestudio/rig/ChainPreset.hpp"
+#include "freestudio/rig/DemoGuitar.hpp"
+#include "freestudio/rig/MiniJson.hpp"
+#include "freestudio/rig/Pedalboard.hpp"
+#include "freestudio/rig/Presets.hpp"
 #include "check.hpp"
 
 #include <algorithm>
@@ -17,8 +17,8 @@
 #include <string>
 #include <vector>
 
-using namespace beatloom;
-using namespace beatloom::rig;
+using namespace freestudio;
+using namespace freestudio::rig;
 
 namespace {
 
@@ -143,7 +143,7 @@ int main()
     for (const auto* info : catalog()) {
         auto d = createDevice(info->id);
         d->prepare(kSr, kBlock);
-        std::vector<float> zl(kSr / 2, 0.0f), zr = zl;
+        std::vector<float> zl(static_cast<std::size_t>(kSr / 2), 0.0f), zr = zl;
         runBlocks(zl, zr, [&](auto l, auto r) { d->process(l, r); });
         CHECK(allFinite(zl) && peak(zl) < 1e-4f);
         if (peak(zl) >= 1e-4f) std::fprintf(stderr, "  not silent: %s\n", info->id.data());
@@ -291,7 +291,7 @@ int main()
         CHECK(other.at(0).bypassed());
         CHECK(other.outputGainDb() == -3.0f);
 
-        auto future = fromJson(R"({"format":"beatloom-rig","formatVersion":1,"chain":[
+        auto future = fromJson(R"({"format":"freestudio-rig","formatVersion":1,"chain":[
             {"device":"rig.pedal.from-the-future"},{"device":"rig.cab.open-112","params":{"mic":2,"wobble":1}}]})");
         CHECK(future.has_value());
         CHECK(apply(*future, other).size() == 2);
@@ -331,7 +331,7 @@ int main()
 
     // --- Artwork: every device has an SVG and a layout covering all its controls -------------
     {
-        const std::string root = BEATLOOM_RIG_ART_DIR;
+        const std::string root = FREESTUDIO_RIG_ART_DIR;
         for (const auto* info : catalog()) {
             const auto base = root + "/" + info->artworkPath().substr(4); // strip "rig/"
             const auto svg = readFile(base);

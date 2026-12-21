@@ -1,10 +1,10 @@
-#include "beatloom/rig/MiniJson.hpp"
+#include "freestudio/rig/MiniJson.hpp"
 
 #include <cctype>
 #include <charconv>
 #include <cstdio>
 
-namespace beatloom::rig::json {
+namespace freestudio::rig::json {
 
 std::optional<double> Value::number() const
 {
@@ -171,4 +171,4 @@ std::string escape(std::string_view s)
     return out;
 }
 
-} // namespace beatloom::rig::json
+} // namespace freestudio::rig::json

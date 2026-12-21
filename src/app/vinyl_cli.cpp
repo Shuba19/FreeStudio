@@ -1,11 +1,11 @@
 #include "vinyl_cli.hpp"
 
-#include "beatloom/engine/AudioGraph.hpp"
-#include "beatloom/io/AudioBackend.hpp"
-#include "beatloom/io/WavReader.hpp"
-#include "beatloom/io/WavWriter.hpp"
-#include "beatloom/vinyl/ScratchDeck.hpp"
-#include "beatloom/vinyl/TimecodeGenerator.hpp"
+#include "freestudio/engine/AudioGraph.hpp"
+#include "freestudio/io/AudioBackend.hpp"
+#include "freestudio/io/WavReader.hpp"
+#include "freestudio/io/WavWriter.hpp"
+#include "freestudio/vinyl/ScratchDeck.hpp"
+#include "freestudio/vinyl/TimecodeGenerator.hpp"
 
 #include <chrono>
 #include <cstdio>
@@ -13,23 +13,23 @@
 #include <string>
 #include <thread>
 
-using namespace beatloom;
+using namespace freestudio;
 
 void vinylUsage()
 {
     std::puts("\n"
               "turntable vinyl control:\n"
-              "       beatloom-cli timecode <out.wav> [format] [seconds] [speed]   synthesise a timecode signal\n"
-              "       beatloom-cli scratch-render <timecode.wav> <track.wav> <out.wav> [format] [relative]\n"
-              "       beatloom-cli scratch <track.wav> [format] [relative]          live: record on the inputs\n"
-              "       beatloom-cli formats                                           list timecode formats");
+              "       freestudio-cli timecode <out.wav> [format] [seconds] [speed]   synthesise a timecode signal\n"
+              "       freestudio-cli scratch-render <timecode.wav> <track.wav> <out.wav> [format] [relative]\n"
+              "       freestudio-cli scratch <track.wav> [format] [relative]          live: record on the inputs\n"
+              "       freestudio-cli formats                                           list timecode formats");
 }
 
 static std::shared_ptr<const vinyl::TimecodeLookup> loadFormat(const char* id)
 {
     const auto* f = vinyl::findTimecodeFormat(id ? id : "serato_2a");
     if (!f) {
-        std::fprintf(stderr, "unknown timecode format '%s' (try: beatloom-cli formats)\n", id);
+        std::fprintf(stderr, "unknown timecode format '%s' (try: freestudio-cli formats)\n", id);
         return nullptr;
     }
     auto lut = vinyl::TimecodeLookup::build(*f);
@@ -103,7 +103,7 @@ int vinylCommand(const std::string& cmd, int argc, char** argv)
         return 0;
     }
     if (cmd == "scratch" && arg(2)) {
-#ifdef BEATLOOM_HAVE_JACK
+#ifdef FREESTUDIO_HAVE_JACK
         auto track = loadTrack(arg(2));
         auto lut = loadFormat(arg(3));
         if (!track || !lut)
@@ -114,7 +114,7 @@ int vinylCommand(const std::string& cmd, int argc, char** argv)
         d->setMode(isRelative(4) ? vinyl::DeckMode::Relative : vinyl::DeckMode::Absolute);
         graph.addNode(std::move(deck));
         graph.send({engine::EngineCommand::Type::Play, 0.0f});
-        auto backend = io::makeJackBackend("beatloom-scratch", true);
+        auto backend = io::makeJackBackend("freestudio-scratch", true);
         if (!backend->start(graph)) {
             std::fputs("could not connect to JACK/PipeWire\n", stderr);
             return 1;

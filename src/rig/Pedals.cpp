@@ -1,14 +1,14 @@
 // Built-in stompbox pedals. Names and artwork are original; `inspiredBy` names only the
 // generic circuit family, so we never use another company's trademarks.
 
-#include "beatloom/rig/Catalog.hpp"
-#include "beatloom/rig/Dsp.hpp"
+#include "freestudio/rig/Catalog.hpp"
+#include "freestudio/rig/Dsp.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 
-namespace beatloom::rig {
+namespace freestudio::rig {
 namespace {
 
 using namespace dsp;
@@ -613,4 +613,4 @@ std::unique_ptr<Device> createPedal(const DeviceInfo& info)
 }
 
 } // namespace detail
-} // namespace beatloom::rig
+} // namespace freestudio::rig

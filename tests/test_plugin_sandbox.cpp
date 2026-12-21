@@ -1,8 +1,8 @@
 // End to end: the scan helper and the sandbox host with real .clap files, including plugins
 // that crash or hang. Uses LV2 too when the swh "amp" plugin is installed.
-#include "beatloom/plugins/PluginNode.hpp"
-#include "beatloom/plugins/PluginScanner.hpp"
-#include "beatloom/plugins/SandboxedPlugin.hpp"
+#include "freestudio/plugins/PluginNode.hpp"
+#include "freestudio/plugins/PluginScanner.hpp"
+#include "freestudio/plugins/SandboxedPlugin.hpp"
 #include "check.hpp"
 
 #include <chrono>
@@ -10,7 +10,7 @@
 #include <filesystem>
 #include <thread>
 
-using namespace beatloom::plugins;
+using namespace freestudio::plugins;
 namespace fs = std::filesystem;
 
 static const std::string kDir = BL_CLAP_DIR;
@@ -70,9 +70,9 @@ int main()
         auto r = scanPlugins(reg, o);
         CHECK(r.scanned == 5);
         CHECK(r.failed == 2);
-        CHECK(reg.find("clap:org.beatloom.test.gain") != nullptr);
-        CHECK(reg.find("clap:org.beatloom.test.crash-process") != nullptr);  // only crashes when processing
-        CHECK(reg.find("clap:org.beatloom.test.crash-init") == nullptr);
+        CHECK(reg.find("clap:org.freestudio.test.gain") != nullptr);
+        CHECK(reg.find("clap:org.freestudio.test.crash-process") != nullptr);  // only crashes when processing
+        CHECK(reg.find("clap:org.freestudio.test.crash-init") == nullptr);
         bool sawCrash = false, sawHang = false;
         for (const auto& f : reg.failures()) {
             sawCrash |= f.path.find("crash_in_init") != std::string::npos && f.reason.find("SIGSEGV") != std::string::npos;
@@ -80,7 +80,7 @@ int main()
         }
         CHECK(sawCrash);
         CHECK(sawHang);
-        const auto* g = reg.find("clap:org.beatloom.test.gain");
+        const auto* g = reg.find("clap:org.freestudio.test.gain");
         CHECK(g && g->kind == PluginKind::Effect && g->name == "Test Gain");
 
         // Second scan: nothing changed, nothing rescanned (failures are not retried either).
@@ -95,7 +95,7 @@ int main()
     {
         SandboxedPlugin p(opts());
         std::string err;
-        CHECK(p.load(PluginFormat::Clap, "org.beatloom.test.gain", kDir + "/bl_gain.clap", err));
+        CHECK(p.load(PluginFormat::Clap, "org.freestudio.test.gain", kDir + "/bl_gain.clap", err));
         CHECK(p.activate(48000, 256, err));
         CHECK(p.state() == SandboxState::Running);
         auto params = p.parameters(err);
@@ -120,11 +120,11 @@ int main()
         CHECK(std::fabs(b.out[0][0] - 0.25f) < 1e-6f);
 
         // Through the engine adapter: sine source -> gain plugin -> graph output.
-        beatloom::engine::AudioGraph graph;
-        graph.addNode(std::make_unique<PluginChainNode>(std::make_unique<beatloom::engine::SineNode>(440.0, 0.4f),
+        freestudio::engine::AudioGraph graph;
+        graph.addNode(std::make_unique<PluginChainNode>(std::make_unique<freestudio::engine::SineNode>(440.0, 0.4f),
                                                         std::vector<SandboxedPlugin*>{&p}));
         graph.prepare(48000, 256);
-        graph.send({beatloom::engine::EngineCommand::Type::Play, 0.0f});
+        graph.send({freestudio::engine::EngineCommand::Type::Play, 0.0f});
         std::vector<float> l(256), r(256);
         float peak = 0;
         for (int i = 0; i < 20; ++i) {
@@ -139,7 +139,7 @@ int main()
     {
         SandboxedPlugin p(opts());
         std::string err;
-        CHECK(p.load(PluginFormat::Clap, "org.beatloom.test.crash-process", kDir + "/bl_crash_in_process.clap", err));
+        CHECK(p.load(PluginFormat::Clap, "org.freestudio.test.crash-process", kDir + "/bl_crash_in_process.clap", err));
         CHECK(p.activate(48000, 256, err));
         p.setParameter(0, 0.5);
         Block b(128);
@@ -167,7 +167,7 @@ int main()
     {
         SandboxedPlugin p(opts(5, 200));
         std::string err;
-        CHECK(p.load(PluginFormat::Clap, "org.beatloom.test.hang-process", kDir + "/bl_hang_in_process.clap", err));
+        CHECK(p.load(PluginFormat::Clap, "org.freestudio.test.hang-process", kDir + "/bl_hang_in_process.clap", err));
         CHECK(p.activate(48000, 256, err));
         Block b(128);
         const auto t0 = std::chrono::steady_clock::now();

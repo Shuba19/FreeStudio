@@ -1,4 +1,4 @@
-#include "beatloom/midi/MidiBackend.hpp"
+#include "freestudio/midi/MidiBackend.hpp"
 
 #include <alsa/asoundlib.h>
 #include <poll.h>
@@ -9,7 +9,7 @@
 #include <thread>
 #include <vector>
 
-namespace beatloom::midi {
+namespace freestudio::midi {
 
 namespace {
 
@@ -245,4 +245,4 @@ private:
 
 std::unique_ptr<MidiBackend> makeAlsaSeqBackend() { return std::make_unique<AlsaSeqBackend>(); }
 
-} // namespace beatloom::midi
+} // namespace freestudio::midi

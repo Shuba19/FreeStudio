@@ -1,11 +1,11 @@
 #include "midi_cli.hpp"
 
-#include "beatloom/engine/AudioGraph.hpp"
-#include "beatloom/io/AudioBackend.hpp"
-#include "beatloom/io/WavWriter.hpp"
-#include "beatloom/midi/MidiBackend.hpp"
-#include "beatloom/midi/MidiLearn.hpp"
-#include "beatloom/midi/PadEngineNode.hpp"
+#include "freestudio/engine/AudioGraph.hpp"
+#include "freestudio/io/AudioBackend.hpp"
+#include "freestudio/io/WavWriter.hpp"
+#include "freestudio/midi/MidiBackend.hpp"
+#include "freestudio/midi/MidiLearn.hpp"
+#include "freestudio/midi/PadEngineNode.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -16,17 +16,17 @@
 #include <thread>
 #include <vector>
 
-using namespace beatloom;
+using namespace freestudio;
 
 void midiUsage()
 {
     std::puts("\n"
               "pad controllers and MIDI:\n"
-              "       beatloom-cli midi list                (MIDI devices and the profile each matches)\n"
-              "       beatloom-cli midi monitor [seconds]   (print everything controllers send)\n"
-              "       beatloom-cli midi learn <target> [seconds]\n"
-              "       beatloom-cli pads [seconds] [profile.json]  (play the test kit from a pad controller)\n"
-              "       beatloom-cli pads-demo <out.wav>      (scripted pad performance, no hardware needed)");
+              "       freestudio-cli midi list                (MIDI devices and the profile each matches)\n"
+              "       freestudio-cli midi monitor [seconds]   (print everything controllers send)\n"
+              "       freestudio-cli midi learn <target> [seconds]\n"
+              "       freestudio-cli pads [seconds] [profile.json]  (play the test kit from a pad controller)\n"
+              "       freestudio-cli pads-demo <out.wav>      (scripted pad performance, no hardware needed)");
 }
 
 [[maybe_unused]] static void printMessage(const midi::MidiMessage& m)
@@ -122,10 +122,10 @@ static int padsDemo(const char* outPath)
 
 static int midiCommand(int argc, char** argv)
 {
-#ifdef BEATLOOM_HAVE_ALSA
+#ifdef FREESTUDIO_HAVE_ALSA
     const std::string sub = argc >= 3 ? argv[2] : "list";
     auto backend = midi::makeAlsaSeqBackend();
-    if (!backend->open("beatloom")) {
+    if (!backend->open("freestudio")) {
         std::fputs("could not open the ALSA sequencer (is /dev/snd/seq there?)\n", stderr);
         return 1;
     }
@@ -199,12 +199,12 @@ static int midiCommand(int argc, char** argv)
 
 static int padsLive(int argc, char** argv)
 {
-#if defined(BEATLOOM_HAVE_ALSA) && defined(BEATLOOM_HAVE_JACK)
+#if defined(FREESTUDIO_HAVE_ALSA) && defined(FREESTUDIO_HAVE_JACK)
     const double seconds = argc >= 3 ? std::stod(argv[2]) : 60.0;
     midi::ProfileLibrary profiles;
     profiles.loadDefaultLocations();
     auto backend = midi::makeAlsaSeqBackend();
-    if (!backend->open("beatloom")) {
+    if (!backend->open("freestudio")) {
         std::fputs("could not open the ALSA sequencer\n", stderr);
         return 1;
     }
@@ -244,7 +244,7 @@ static int padsLive(int argc, char** argv)
     backend->connectInput(port->id);
     if (port->canWrite) backend->connectOutput(port->id);
 
-    auto audio = io::makeJackBackend("beatloom");
+    auto audio = io::makeJackBackend("freestudio");
     if (!audio->start(graph)) {
         std::fputs("could not connect to JACK/PipeWire\n", stderr);
         return 1;

@@ -1,9 +1,9 @@
-#include "beatloom/plugins/PluginInfo.hpp"
+#include "freestudio/plugins/PluginInfo.hpp"
 
 #include <algorithm>
 #include <charconv>
 
-namespace beatloom::plugins {
+namespace freestudio::plugins {
 
 std::string_view toString(PluginFormat f)
 {
@@ -176,4 +176,4 @@ PluginKind kindFromVst3SubCategories(std::string_view sub)
     return PluginKind::Unknown;
 }
 
-} // namespace beatloom::plugins
+} // namespace freestudio::plugins

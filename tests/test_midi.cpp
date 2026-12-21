@@ -1,11 +1,11 @@
-#include "beatloom/engine/AudioGraph.hpp"
-#include "beatloom/io/AudioBackend.hpp"
-#include "beatloom/midi/ControllerProfile.hpp"
-#include "beatloom/midi/Json.hpp"
-#include "beatloom/midi/MidiLearn.hpp"
-#include "beatloom/midi/MidiMessage.hpp"
-#include "beatloom/midi/PadEngineNode.hpp"
-#include "beatloom/midi/PadMode.hpp"
+#include "freestudio/engine/AudioGraph.hpp"
+#include "freestudio/io/AudioBackend.hpp"
+#include "freestudio/midi/ControllerProfile.hpp"
+#include "freestudio/midi/Json.hpp"
+#include "freestudio/midi/MidiLearn.hpp"
+#include "freestudio/midi/MidiMessage.hpp"
+#include "freestudio/midi/PadEngineNode.hpp"
+#include "freestudio/midi/PadMode.hpp"
 #include "check.hpp"
 
 #include <algorithm>
@@ -13,8 +13,8 @@
 #include <memory>
 #include <vector>
 
-using namespace beatloom;
-using namespace beatloom::midi;
+using namespace freestudio;
+using namespace freestudio::midi;
 
 namespace {
 
@@ -83,7 +83,7 @@ void testJson()
 ControllerProfile mpdLikeProfile()
 {
     auto v = json::parse(R"({
-      "format": "beatloom-controller", "formatVersion": 1,
+      "format": "freestudio-controller", "formatVersion": 1,
       "id": "test.mpd", "name": "Test MPD",
       "match": {"portName": ["MPD218"]},
       "pads": {"channel": 10, "polyPressure": true, "banks": [
@@ -145,7 +145,7 @@ void testProfiles()
 
     ProfileLibrary bundled;
     std::vector<std::string> warnings;
-    const int n = bundled.loadDirectory(BEATLOOM_TEST_PROFILE_DIR, &warnings);
+    const int n = bundled.loadDirectory(FREESTUDIO_TEST_PROFILE_DIR, &warnings);
     for (const auto& w : warnings) std::fprintf(stderr, "profile warning: %s\n", w.c_str());
     CHECK(n >= 3);
     CHECK(warnings.empty());

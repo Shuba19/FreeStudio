@@ -1,4 +1,4 @@
-#include "beatloom/plugins/PluginScanner.hpp"
+#include "freestudio/plugins/PluginScanner.hpp"
 
 #include "Process.hpp"
 
@@ -13,7 +13,7 @@
 
 namespace fs = std::filesystem;
 
-namespace beatloom::plugins {
+namespace freestudio::plugins {
 
 namespace {
 
@@ -72,17 +72,17 @@ std::vector<PluginInfo> parseHelperOutput(const std::string& out, std::string& e
 
 std::string findHostExecutable()
 {
-    if (const char* e = std::getenv("BEATLOOM_PLUGIN_HOST"); e && *e)
+    if (const char* e = std::getenv("FREESTUDIO_PLUGIN_HOST"); e && *e)
         return e;
     std::error_code ec;
     const auto self = fs::read_symlink("/proc/self/exe", ec);
     if (ec)
-        return "beatloom-plugin-host";
-    for (const auto& candidate : {self.parent_path() / "beatloom-plugin-host",
-                                  self.parent_path().parent_path() / "libexec/beatloom/beatloom-plugin-host"})
+        return "freestudio-plugin-host";
+    for (const auto& candidate : {self.parent_path() / "freestudio-plugin-host",
+                                  self.parent_path().parent_path() / "libexec/freestudio/freestudio-plugin-host"})
         if (fs::exists(candidate, ec))
             return candidate.string();
-    return "beatloom-plugin-host";
+    return "freestudio-plugin-host";
 }
 
 std::vector<std::string> defaultSearchPaths(PluginFormat format)
@@ -260,4 +260,4 @@ ScanReport scanPlugins(PluginRegistry& registry, const ScanOptions& opt)
     return report;
 }
 
-} // namespace beatloom::plugins
+} // namespace freestudio::plugins

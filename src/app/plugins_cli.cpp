@@ -1,33 +1,33 @@
-// `beatloom-cli plugins ...`: plugin management from the terminal, and a smoke test for the
+// `freestudio-cli plugins ...`: plugin management from the terminal, and a smoke test for the
 // sandbox until the Qt plugin browser exists.
 #include "plugins_cli.hpp"
 
-#include "beatloom/engine/AudioGraph.hpp"
-#include "beatloom/io/AudioBackend.hpp"
-#include "beatloom/io/WavWriter.hpp"
-#include "beatloom/plugins/PluginNode.hpp"
-#include "beatloom/plugins/PluginRegistry.hpp"
-#include "beatloom/plugins/PluginScanner.hpp"
-#include "beatloom/plugins/SandboxedPlugin.hpp"
+#include "freestudio/engine/AudioGraph.hpp"
+#include "freestudio/io/AudioBackend.hpp"
+#include "freestudio/io/WavWriter.hpp"
+#include "freestudio/plugins/PluginNode.hpp"
+#include "freestudio/plugins/PluginRegistry.hpp"
+#include "freestudio/plugins/PluginScanner.hpp"
+#include "freestudio/plugins/SandboxedPlugin.hpp"
 
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
 
-using namespace beatloom;
-using namespace beatloom::plugins;
+using namespace freestudio;
+using namespace freestudio::plugins;
 
 namespace {
 
 void usage()
 {
-    std::puts("usage: beatloom-cli plugins scan [--force]\n"
-              "       beatloom-cli plugins list [words...] [--format lv2|clap|vst3] [--kind instrument|effect] [--favorites]\n"
-              "       beatloom-cli plugins failures\n"
-              "       beatloom-cli plugins favorite|unfavorite|block|unblock <format:id>\n"
-              "       beatloom-cli plugins params <format:id>\n"
-              "       beatloom-cli plugins render-fx <format:id> <out.wav> [seconds] [paramId=value ...]");
+    std::puts("usage: freestudio-cli plugins scan [--force]\n"
+              "       freestudio-cli plugins list [words...] [--format lv2|clap|vst3] [--kind instrument|effect] [--favorites]\n"
+              "       freestudio-cli plugins failures\n"
+              "       freestudio-cli plugins favorite|unfavorite|block|unblock <format:id>\n"
+              "       freestudio-cli plugins params <format:id>\n"
+              "       freestudio-cli plugins render-fx <format:id> <out.wav> [seconds] [paramId=value ...]");
 }
 
 struct Store {

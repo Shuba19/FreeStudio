@@ -5,7 +5,7 @@ Status: first working version (milestone "vinyl-0"). Guesses are marked **(guess
 ## Goal
 
 Let a producer put a record on a real turntable and scratch any sample, loop or track
-in Beatloom with their hands: forward plays, backward plays in reverse, holding the
+in FreeStudio with their hands: forward plays, backward plays in reverse, holding the
 platter stops, dropping the needle jumps. The point is the tactile feel of vinyl, not
 DJ mixing, so the deck is a normal graph node that can sit on any channel.
 
@@ -19,15 +19,15 @@ channels are 90 degrees apart, plus one data bit per carrier cycle. That gives:
 - **Absolute position** from the bits: they form a maximal-length LFSR sequence, so any
   20 to 23 bits in a row name exactly one place on the record.
 
-This is how Serato, Traktor, Rekordbox DVS, Mixxx and xwax work. Beatloom reads the
+This is how Serato, Traktor, Rekordbox DVS, Mixxx and xwax work. FreeStudio reads the
 existing records, so users can buy any of them second hand. We do not press our own.
 
 Plain-record tracking is a later experiment (see the end).
 
 ## Supported formats
 
-`beatloom-cli formats` lists them. Parameters come from xwax (`timecoder.c`, GPL-3), which
-reads these records in production. **Not yet checked against a physical record in Beatloom.**
+`freestudio-cli formats` lists them. Parameters come from xwax (`timecoder.c`, GPL-3), which
+reads these records in production. **Not yet checked against a physical record in FreeStudio.**
 
 | id | Record | Carrier | Length |
 | --- | --- | --- | --- |
@@ -83,7 +83,7 @@ Per sample, real-time safe (no locks, no allocation; the lookup is a binary sear
    by a whole number of cycles: the decoder shifts it by `round(true - tracked)`. Small
    shifts are the initial lock; large ones are needle drops and are counted as jumps.
    Backwards, the newest bit belongs to cycle `index - (bits - 1)`; xwax does not correct
-   for this, Beatloom does (tested).
+   for this, FreeStudio does (tested).
 5. After 100 ms of silence the lock is dropped (needle lifted).
 
 Measured on the synthesised signal (`tests/test_vinyl.cpp`): lock in 24 to 48 ms,
@@ -107,12 +107,12 @@ An `engine::Node` that plays a `DeckSample` (stereo floats at their own rate):
 ## Trying it
 
 ```sh
-./build/src/app/beatloom-cli formats
-./build/src/app/beatloom-cli timecode tc.wav serato_2a 5          # fake record, 5 s, normal speed
-./build/src/app/beatloom-cli render track.wav 10                   # or any WAV of yours
-./build/src/app/beatloom-cli scratch-render tc.wav track.wav out.wav serato_2a
-./build/src/app/beatloom-cli scratch my_loop.wav serato_2a          # live, record on the inputs
-./build/src/app/beatloom-cli scratch my_loop.wav serato_2a relative
+./build/src/app/freestudio-cli formats
+./build/src/app/freestudio-cli timecode tc.wav serato_2a 5          # fake record, 5 s, normal speed
+./build/src/app/freestudio-cli render track.wav 10                   # or any WAV of yours
+./build/src/app/freestudio-cli scratch-render tc.wav track.wav out.wav serato_2a
+./build/src/app/freestudio-cli scratch my_loop.wav serato_2a          # live, record on the inputs
+./build/src/app/freestudio-cli scratch my_loop.wav serato_2a relative
 ```
 
 You can also record your turntable with any recorder (Audacity, `pw-record`) and
@@ -149,6 +149,6 @@ Goal: scratch with an ordinary record, using its own music as the "timecode".
 ## Legal note (not legal advice)
 
 The formats are read for interoperability, as xwax and Mixxx have done for years.
-Beatloom contains no code from xwax; it re-implements the published method and uses the
-published format constants. Both projects are GPL-3, which is the license the Beatloom
+FreeStudio contains no code from xwax; it re-implements the published method and uses the
+published format constants. Both projects are GPL-3, which is the license the FreeStudio
 design proposes, so borrowing code later would also be fine with attribution.

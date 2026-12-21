@@ -1,9 +1,9 @@
-#include "beatloom/midi/MidiLearn.hpp"
+#include "freestudio/midi/MidiLearn.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-namespace beatloom::midi {
+namespace freestudio::midi {
 
 namespace {
 constexpr float kPickupWindow = 2.0f / 127.0f;   // how close an absolute knob must come to grab the value
@@ -164,7 +164,7 @@ json::Value MidiLearn::toJson() const
         arr.push_back(std::move(o));
     }
     json::Value v;
-    v.set("format", "beatloom-midimap");
+    v.set("format", "freestudio-midimap");
     v.set("formatVersion", 1);
     v.set("mappings", std::move(arr));
     return v;
@@ -176,7 +176,7 @@ std::optional<MidiLearn> MidiLearn::fromJson(const json::Value& v, std::string* 
         if (error) *error = std::move(msg);
         return std::nullopt;
     };
-    if (v["format"].asString() != "beatloom-midimap") return fail("format must be beatloom-midimap");
+    if (v["format"].asString() != "freestudio-midimap") return fail("format must be freestudio-midimap");
     MidiLearn learn;
     for (const auto& o : v["mappings"].asArray()) {
         MidiMapping m;
@@ -205,4 +205,4 @@ std::optional<MidiLearn> MidiLearn::fromJson(const json::Value& v, std::string* 
     return learn;
 }
 
-} // namespace beatloom::midi
+} // namespace freestudio::midi

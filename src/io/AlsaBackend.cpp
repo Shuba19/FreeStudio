@@ -1,8 +1,8 @@
 // ALSA backend: talks straight to the card ("hw:CARD=...") with no sound server.
 // Lowest latency and the only choice on systems without PipeWire or JACK, but it takes
-// the card exclusively, so other apps go silent while Beatloom plays.
+// the card exclusively, so other apps go silent while FreeStudio plays.
 
-#include "beatloom/io/AudioBackend.hpp"
+#include "freestudio/io/AudioBackend.hpp"
 #include "IoInternal.hpp"
 #include "SampleFormat.hpp"
 
@@ -14,7 +14,7 @@
 #include <string>
 #include <thread>
 
-namespace beatloom::io {
+namespace freestudio::io {
 
 namespace {
 
@@ -442,4 +442,4 @@ bool detail::alsaAvailable()
     return snd_card_next(&card) == 0 && card >= 0;
 }
 
-} // namespace beatloom::io
+} // namespace freestudio::io

@@ -1,14 +1,14 @@
 #include "rig_cli.hpp"
 
-#include "beatloom/engine/AudioGraph.hpp"
-#include "beatloom/io/AudioBackend.hpp"
-#include "beatloom/io/WavReader.hpp"
-#include "beatloom/io/WavWriter.hpp"
-#include "beatloom/rig/Catalog.hpp"
-#include "beatloom/rig/ChainPreset.hpp"
-#include "beatloom/rig/DemoGuitar.hpp"
-#include "beatloom/rig/Pedalboard.hpp"
-#include "beatloom/rig/Presets.hpp"
+#include "freestudio/engine/AudioGraph.hpp"
+#include "freestudio/io/AudioBackend.hpp"
+#include "freestudio/io/WavReader.hpp"
+#include "freestudio/io/WavWriter.hpp"
+#include "freestudio/rig/Catalog.hpp"
+#include "freestudio/rig/ChainPreset.hpp"
+#include "freestudio/rig/DemoGuitar.hpp"
+#include "freestudio/rig/Pedalboard.hpp"
+#include "freestudio/rig/Presets.hpp"
 
 #include <cstdio>
 #include <fstream>
@@ -17,18 +17,18 @@
 #include <sstream>
 #include <string>
 
-using namespace beatloom;
+using namespace freestudio;
 
 void rigUsage()
 {
     std::puts("\n"
               "guitar rig:\n"
-              "       beatloom-cli rig-list              list pedals, amp heads, cabinets and factory presets\n"
-              "       beatloom-cli rig-demo <out.wav> <preset> [seconds] [clean]\n"
+              "       freestudio-cli rig-list              list pedals, amp heads, cabinets and factory presets\n"
+              "       freestudio-cli rig-demo <out.wav> <preset> [seconds] [clean]\n"
               "                                           play a built-in demo riff through a rig\n"
-              "       beatloom-cli rig <in.wav> <out.wav> <preset>\n"
+              "       freestudio-cli rig <in.wav> <out.wav> <preset>\n"
               "                                           run a recorded DI guitar through a rig\n"
-              "       beatloom-cli rig-save <preset> <out.json>   write a factory preset to a file\n"
+              "       freestudio-cli rig-save <preset> <out.json>   write a factory preset to a file\n"
               "  <preset> is a factory preset name (see rig-list) or a path to a .json rig file");
 }
 

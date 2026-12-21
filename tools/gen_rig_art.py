@@ -110,7 +110,7 @@ def build(dev_id, name, kind, colour, controls):
   {extra}
 </svg>
 """
-    layout = dict(format="beatloom-faceplate", formatVersion=1, device="rig." + dev_id, width=w, height=h,
+    layout = dict(format="freestudio-faceplate", formatVersion=1, device="rig." + dev_id, width=w, height=h,
                   controls=layout_controls, **layout_extra)
     return svg, layout
 

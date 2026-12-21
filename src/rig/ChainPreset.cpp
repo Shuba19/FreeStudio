@@ -1,11 +1,11 @@
-#include "beatloom/rig/ChainPreset.hpp"
+#include "freestudio/rig/ChainPreset.hpp"
 
-#include "beatloom/rig/Catalog.hpp"
-#include "beatloom/rig/MiniJson.hpp"
+#include "freestudio/rig/Catalog.hpp"
+#include "freestudio/rig/MiniJson.hpp"
 
 #include <cstdio>
 
-namespace beatloom::rig {
+namespace freestudio::rig {
 
 ChainPreset capture(const Pedalboard& board, std::string name)
 {
@@ -83,7 +83,7 @@ std::optional<ChainPreset> fromJson(std::string_view text, std::string* error)
     auto doc = json::parse(text, &perr);
     if (!doc) return setErr("invalid JSON: " + perr);
     const auto* fmt = doc->get("format");
-    if (!fmt || fmt->string() != ChainPreset::kFormat) return setErr("not a beatloom-rig document");
+    if (!fmt || fmt->string() != ChainPreset::kFormat) return setErr("not a freestudio-rig document");
     const auto* ver = doc->get("formatVersion");
     if (!ver || !ver->number() || *ver->number() > ChainPreset::kFormatVersion)
         return setErr("unsupported formatVersion");
@@ -107,4 +107,4 @@ std::optional<ChainPreset> fromJson(std::string_view text, std::string* error)
     return p;
 }
 
-} // namespace beatloom::rig
+} // namespace freestudio::rig

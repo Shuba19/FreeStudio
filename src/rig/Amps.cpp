@@ -5,14 +5,14 @@
 // with supply sag, and a master volume. Each head is a different AmpVoicing.
 // These are musical approximations of each circuit family, not component-level simulations.
 
-#include "beatloom/rig/Catalog.hpp"
-#include "beatloom/rig/Dsp.hpp"
+#include "freestudio/rig/Catalog.hpp"
+#include "freestudio/rig/Dsp.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 
-namespace beatloom::rig {
+namespace freestudio::rig {
 namespace {
 
 using namespace dsp;
@@ -335,4 +335,4 @@ std::unique_ptr<Device> createCab(const DeviceInfo& info)
 }
 
 } // namespace detail
-} // namespace beatloom::rig
+} // namespace freestudio::rig

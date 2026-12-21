@@ -1,10 +1,10 @@
-#include "beatloom/engine/AudioGraph.hpp"
+#include "freestudio/engine/AudioGraph.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
-namespace beatloom::engine {
+namespace freestudio::engine {
 
 SineNode::SineNode(double frequencyHz, float gain) : frequency_(frequencyHz), gain_(gain) {}
 
@@ -73,4 +73,4 @@ void AudioGraph::process(std::span<float> left, std::span<float> right,
     }
 }
 
-} // namespace beatloom::engine
+} // namespace freestudio::engine

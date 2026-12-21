@@ -12,7 +12,7 @@
 
 extern char** environ;
 
-namespace beatloom::plugins::detail {
+namespace freestudio::plugins::detail {
 
 pid_t spawn(const std::vector<std::string>& argv, const std::vector<std::pair<int, int>>& fdMap)
 {
@@ -112,4 +112,4 @@ std::string describeFailure(const RunResult& r, int timeoutMs)
     return "ok";
 }
 
-} // namespace beatloom::plugins::detail
+} // namespace freestudio::plugins::detail

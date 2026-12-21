@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-namespace beatloom::plugins::detail {
+namespace freestudio::plugins::detail {
 
 /// Starts `argv[0]` with the given (parentFd, childFd) pairs mapped into the child.
 /// Every other descriptor is closed in the child (they are opened with O_CLOEXEC).
@@ -27,4 +27,4 @@ RunResult runWithTimeout(const std::vector<std::string>& argv, int timeoutMs);
 /// "crashed (signal 11, SIGSEGV)", "timed out after 15 s", "exited with code 3".
 std::string describeFailure(const RunResult& r, int timeoutMs);
 
-} // namespace beatloom::plugins::detail
+} // namespace freestudio::plugins::detail

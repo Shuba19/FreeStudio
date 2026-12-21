@@ -1,12 +1,12 @@
-// beatloom-plugin-host: the only Beatloom process that loads third-party plugin code.
-//   beatloom-plugin-host --scan <lv2|clap|vst3> <path>   list the plugins in one file or bundle
-//   beatloom-plugin-host --sandbox                       host one plugin for the DAW (fds 3 and 4)
-#include "beatloom/plugins/HostProcess.hpp"
+// freestudio-plugin-host: the only FreeStudio process that loads third-party plugin code.
+//   freestudio-plugin-host --scan <lv2|clap|vst3> <path>   list the plugins in one file or bundle
+//   freestudio-plugin-host --sandbox                       host one plugin for the DAW (fds 3 and 4)
+#include "freestudio/plugins/HostProcess.hpp"
 
 #include <cstdio>
 #include <string>
 
-using namespace beatloom::plugins;
+using namespace freestudio::plugins;
 
 int main(int argc, char** argv)
 {
@@ -21,9 +21,9 @@ int main(int argc, char** argv)
     }
     if (mode == "--sandbox")
         return runSandboxHost();
-    std::fputs("beatloom-plugin-host is started by Beatloom; it is not meant to be run by hand.\n"
-               "usage: beatloom-plugin-host --scan <lv2|clap|vst3> <path>\n"
-               "       beatloom-plugin-host --sandbox\n",
+    std::fputs("freestudio-plugin-host is started by FreeStudio; it is not meant to be run by hand.\n"
+               "usage: freestudio-plugin-host --scan <lv2|clap|vst3> <path>\n"
+               "       freestudio-plugin-host --sandbox\n",
                stderr);
     return 1;
 }

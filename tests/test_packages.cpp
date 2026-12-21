@@ -1,7 +1,7 @@
-#include "beatloom/packages/PackManifest.hpp"
+#include "freestudio/packages/PackManifest.hpp"
 #include "check.hpp"
 
-using namespace beatloom::packages;
+using namespace freestudio::packages;
 
 int main()
 {

@@ -1,9 +1,9 @@
-#include "beatloom/rig/DemoGuitar.hpp"
+#include "freestudio/rig/DemoGuitar.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-namespace beatloom::rig {
+namespace freestudio::rig {
 
 namespace {
 float midiHz(int note) { return 440.0f * std::pow(2.0f, static_cast<float>(note - 69) / 12.0f); }
@@ -89,4 +89,4 @@ void DemoGuitarNode::process(const engine::ProcessContext& ctx, std::span<float>
     }
 }
 
-} // namespace beatloom::rig
+} // namespace freestudio::rig

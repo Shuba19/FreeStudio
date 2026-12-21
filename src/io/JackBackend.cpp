@@ -3,7 +3,7 @@
 // The server owns the card: the sample rate is the server's, the buffer size can be
 // asked for, and our ports are wired to the card's physical ports by index.
 
-#include "beatloom/io/AudioBackend.hpp"
+#include "freestudio/io/AudioBackend.hpp"
 #include "IoInternal.hpp"
 
 #include <jack/jack.h>
@@ -13,16 +13,16 @@
 #include <cstring>
 #include <string>
 
-namespace beatloom::io {
+namespace freestudio::io {
 
 namespace {
 
 // libjack prints "Cannot connect to server socket" for every probe when no server runs.
-// Keep stderr clean unless BEATLOOM_JACK_VERBOSE is set.
+// Keep stderr clean unless FREESTUDIO_JACK_VERBOSE is set.
 void quietJack()
 {
     static const bool once = [] {
-        if (!std::getenv("BEATLOOM_JACK_VERBOSE")) {
+        if (!std::getenv("FREESTUDIO_JACK_VERBOSE")) {
             jack_set_error_function([](const char*) {});
             jack_set_info_function([](const char*) {});
         }
@@ -64,7 +64,7 @@ public:
         jack_client_t* c = client_;
         bool temp = false;
         if (!c) {
-            c = jack_client_open("beatloom-probe", JackNoStartServer, nullptr);
+            c = jack_client_open("freestudio-probe", JackNoStartServer, nullptr);
             temp = true;
         }
         if (!c)
@@ -259,11 +259,11 @@ std::unique_ptr<AudioBackend> makeJackBackend()
 bool detail::jackAvailable()
 {
     quietJack();
-    jack_client_t* c = jack_client_open("beatloom-probe", JackNoStartServer, nullptr);
+    jack_client_t* c = jack_client_open("freestudio-probe", JackNoStartServer, nullptr);
     if (!c)
         return false;
     jack_client_close(c);
     return true;
 }
 
-} // namespace beatloom::io
+} // namespace freestudio::io

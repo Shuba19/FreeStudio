@@ -1,10 +1,10 @@
-#include "beatloom/io/LatencyProbe.hpp"
+#include "freestudio/io/LatencyProbe.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
-namespace beatloom::io {
+namespace freestudio::io {
 
 LatencyProbe::LatencyProbe(Options options) : opts_(options)
 {
@@ -69,4 +69,4 @@ std::optional<std::uint32_t> LatencyProbe::roundTripFrames() const
     return v[n / 2];
 }
 
-} // namespace beatloom::io
+} // namespace freestudio::io

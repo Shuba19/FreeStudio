@@ -1,9 +1,9 @@
-#include "beatloom/vinyl/TimecodeGenerator.hpp"
+#include "freestudio/vinyl/TimecodeGenerator.hpp"
 
 #include <cmath>
 #include <numbers>
 
-namespace beatloom::vinyl {
+namespace freestudio::vinyl {
 
 TimecodeGenerator::TimecodeGenerator(std::shared_ptr<const TimecodeLookup> lookup, float level, float zeroBitRatio)
     : lookup_(std::move(lookup)), level_(level), zero_(zeroBitRatio)
@@ -61,4 +61,4 @@ void TimecodeGenerator::renderConstant(double startSeconds, double speed, double
     render(pos, left, right);
 }
 
-} // namespace beatloom::vinyl
+} // namespace freestudio::vinyl

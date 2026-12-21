@@ -1,8 +1,8 @@
-#include "beatloom/rig/Catalog.hpp"
+#include "freestudio/rig/Catalog.hpp"
 
 #include <vector>
 
-namespace beatloom::rig {
+namespace freestudio::rig {
 
 std::span<const DeviceInfo* const> catalog()
 {
@@ -36,4 +36,4 @@ std::unique_ptr<Device> createDevice(std::string_view id)
     return nullptr;
 }
 
-} // namespace beatloom::rig
+} // namespace freestudio::rig

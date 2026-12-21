@@ -1,11 +1,11 @@
-#include "beatloom/io/WavReader.hpp"
+#include "freestudio/io/WavReader.hpp"
 
 #include <cstdint>
 #include <cstring>
 #include <fstream>
 #include <iterator>
 
-namespace beatloom::io {
+namespace freestudio::io {
 
 namespace {
 std::uint32_t u32(const unsigned char* p) { return p[0] | (p[1] << 8) | (p[2] << 16) | (std::uint32_t(p[3]) << 24); }
@@ -69,4 +69,4 @@ std::optional<WavData> readWav(const std::string& path, std::string* error)
     return w;
 }
 
-} // namespace beatloom::io
+} // namespace freestudio::io

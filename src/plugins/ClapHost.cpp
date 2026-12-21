@@ -1,5 +1,5 @@
-// CLAP hosting. Runs only inside beatloom-plugin-host (the sandbox) and the scan helper.
-#include "beatloom/plugins/ClapHost.hpp"
+// CLAP hosting. Runs only inside freestudio-plugin-host (the sandbox) and the scan helper.
+#include "freestudio/plugins/ClapHost.hpp"
 
 #include <clap/clap.h>
 
@@ -10,7 +10,7 @@
 #include <list>
 #include <mutex>
 
-namespace beatloom::plugins {
+namespace freestudio::plugins {
 
 namespace {
 
@@ -411,9 +411,9 @@ clap_host* makeHost()
     auto* h = new clap_host{};
     h->clap_version = CLAP_VERSION;
     h->host_data = nullptr;
-    h->name = "Beatloom";
-    h->vendor = "Beatloom contributors";
-    h->url = "https://github.com/beatloom";  // placeholder until the project has a home
+    h->name = "FreeStudio";
+    h->vendor = "FreeStudio contributors";
+    h->url = "https://github.com/freestudio";  // placeholder until the project has a home
     h->version = "0.0.1";
     h->get_extension = &hostGetExtension;
     h->request_restart = &hostRequestRestart;
@@ -503,4 +503,4 @@ std::unique_ptr<PluginInstance> loadClapPlugin(const std::string& id, const std:
     return inst;
 }
 
-} // namespace beatloom::plugins
+} // namespace freestudio::plugins

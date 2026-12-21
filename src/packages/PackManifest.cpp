@@ -1,10 +1,10 @@
-#include "beatloom/packages/PackManifest.hpp"
+#include "freestudio/packages/PackManifest.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cctype>
 
-namespace beatloom::packages {
+namespace freestudio::packages {
 
 namespace {
 
@@ -115,4 +115,4 @@ std::vector<ValidationError> validate(const PackManifest& m)
     return errors;
 }
 
-} // namespace beatloom::packages
+} // namespace freestudio::packages

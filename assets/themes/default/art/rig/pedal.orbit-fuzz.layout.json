@@ -1,5 +1,5 @@
 {
-  "format": "beatloom-faceplate",
+  "format": "freestudio-faceplate",
   "formatVersion": 1,
   "device": "rig.pedal.orbit-fuzz",
   "width": 300,

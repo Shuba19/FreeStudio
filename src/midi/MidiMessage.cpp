@@ -1,6 +1,6 @@
-#include "beatloom/midi/MidiMessage.hpp"
+#include "freestudio/midi/MidiMessage.hpp"
 
-namespace beatloom::midi {
+namespace freestudio::midi {
 
 MidiMessage::Kind MidiMessage::kind() const noexcept
 {
@@ -109,4 +109,4 @@ bool MidiParser::feed(std::uint8_t byte, MidiMessage& out) noexcept
     return true;
 }
 
-} // namespace beatloom::midi
+} // namespace freestudio::midi

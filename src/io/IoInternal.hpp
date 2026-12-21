@@ -6,7 +6,7 @@
 #include <thread>
 #include <vector>
 
-namespace beatloom::io::detail {
+namespace freestudio::io::detail {
 
 bool alsaAvailable();
 bool jackAvailable();
@@ -31,11 +31,11 @@ struct PlanarBuffers {
     [[nodiscard]] std::uint32_t channels() const noexcept { return static_cast<std::uint32_t>(ptrs.size()); }
 };
 
-} // namespace beatloom::io::detail
+} // namespace freestudio::io::detail
 
 #include <atomic>
 
-namespace beatloom::io::detail {
+namespace freestudio::io::detail {
 
 /// Lock-free single-producer single-consumer FIFO of interleaved float frames.
 /// Carries captured audio from PipeWire's capture stream to the playback callback.
@@ -100,4 +100,4 @@ private:
     std::atomic<std::uint64_t> write_{0}, read_{0};
 };
 
-} // namespace beatloom::io::detail
+} // namespace freestudio::io::detail

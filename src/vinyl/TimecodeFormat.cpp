@@ -1,17 +1,17 @@
-#include "beatloom/vinyl/TimecodeFormat.hpp"
+#include "freestudio/vinyl/TimecodeFormat.hpp"
 
 #include <algorithm>
 #include <array>
 #include <bit>
 
-namespace beatloom::vinyl {
+namespace freestudio::vinyl {
 
 namespace {
 
 constexpr std::uint32_t parity(std::uint32_t v) noexcept { return std::popcount(v) & 1u; }
 
 // Parameters from xwax's timecoder.c (GPL-3), which reads these records today.
-// Not yet verified against physical records in Beatloom: treat as a first guess.
+// Not yet verified against physical records in FreeStudio: treat as a first guess.
 constexpr std::array kFormats{
     TimecodeFormat{"serato_2a", "Serato 2nd Ed., side A", 1000, 20, 0x59017, 0x361e4, 712000, 707000},
     TimecodeFormat{"serato_2b", "Serato 2nd Ed., side B", 1000, 20, 0x8f3c6, 0x4f0d8, 922000, 917000},
@@ -82,4 +82,4 @@ std::optional<std::uint32_t> TimecodeLookup::lookup(std::uint32_t code) const no
     return it->second;
 }
 
-} // namespace beatloom::vinyl
+} // namespace freestudio::vinyl

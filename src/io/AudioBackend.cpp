@@ -1,11 +1,11 @@
-#include "beatloom/io/AudioBackend.hpp"
+#include "freestudio/io/AudioBackend.hpp"
 #include "IoInternal.hpp"
 
 #include <algorithm>
 #include <cstdio>
 #include <span>
 
-namespace beatloom::io {
+namespace freestudio::io {
 
 std::string_view toString(BackendState state) noexcept
 {
@@ -192,15 +192,15 @@ std::vector<BackendKind> compiledBackends()
 }
 
 // Backends that are not compiled in.
-#ifndef BEATLOOM_HAVE_ALSA
+#ifndef FREESTUDIO_HAVE_ALSA
 std::unique_ptr<AudioBackend> makeAlsaBackend() { return nullptr; }
 bool detail::alsaAvailable() { return false; }
 #endif
-#ifndef BEATLOOM_HAVE_JACK
+#ifndef FREESTUDIO_HAVE_JACK
 std::unique_ptr<AudioBackend> makeJackBackend() { return nullptr; }
 bool detail::jackAvailable() { return false; }
 #endif
-#ifndef BEATLOOM_HAVE_PIPEWIRE
+#ifndef FREESTUDIO_HAVE_PIPEWIRE
 std::unique_ptr<AudioBackend> makePipeWireBackend() { return nullptr; }
 bool detail::pipewireAvailable() { return false; }
 #endif
@@ -217,4 +217,4 @@ bool backendAvailable(BackendKind kind)
     return false;
 }
 
-} // namespace beatloom::io
+} // namespace freestudio::io

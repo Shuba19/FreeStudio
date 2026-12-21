@@ -1,10 +1,10 @@
-#include "beatloom/rig/Device.hpp"
+#include "freestudio/rig/Device.hpp"
 
 #include <algorithm>
 #include <cassert>
 #include <cmath>
 
-namespace beatloom::rig {
+namespace freestudio::rig {
 
 std::string_view toString(DeviceKind kind) noexcept
 {
@@ -80,4 +80,4 @@ std::optional<float> Device::param(std::string_view id) const noexcept
     return std::nullopt;
 }
 
-} // namespace beatloom::rig
+} // namespace freestudio::rig

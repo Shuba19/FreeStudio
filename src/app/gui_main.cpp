@@ -5,8 +5,8 @@
 int main(int argc, char** argv)
 {
     QApplication app(argc, argv);
-    QApplication::setApplicationName("Beatloom");
-    QLabel label("Beatloom: channel rack coming in milestone 1");
+    QApplication::setApplicationName("FreeStudio");
+    QLabel label("FreeStudio: channel rack coming in milestone 1");
     label.resize(480, 120);
     label.setAlignment(Qt::AlignCenter);
     label.show();

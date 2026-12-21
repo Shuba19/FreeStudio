@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-namespace beatloom::plugins::json {
+namespace freestudio::plugins::json {
 
 struct Value {
     enum Type { Null, Bool, Number, String, Array, Object } type = Null;
@@ -174,4 +174,4 @@ private:
     std::size_t i_ = 0;
 };
 
-} // namespace beatloom::plugins::json
+} // namespace freestudio::plugins::json

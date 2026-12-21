@@ -1,7 +1,7 @@
 // Built when lilv is not found: LV2 plugins show up as unavailable instead of failing the build.
-#include "beatloom/plugins/Lv2Host.hpp"
+#include "freestudio/plugins/Lv2Host.hpp"
 
-namespace beatloom::plugins {
+namespace freestudio::plugins {
 
 bool lv2Available() { return false; }
 
@@ -17,4 +17,4 @@ std::unique_ptr<PluginInstance> loadLv2Plugin(const std::string&, std::string& e
     return nullptr;
 }
 
-} // namespace beatloom::plugins
+} // namespace freestudio::plugins

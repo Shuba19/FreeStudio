@@ -1,4 +1,4 @@
-#include "beatloom/io/AudioBackend.hpp"
+#include "freestudio/io/AudioBackend.hpp"
 #include "IoInternal.hpp"
 
 #include <pthread.h>
@@ -8,7 +8,7 @@
 #include <chrono>
 #include <thread>
 
-namespace beatloom::io {
+namespace freestudio::io {
 
 namespace detail {
 
@@ -172,4 +172,4 @@ std::unique_ptr<AudioBackend> makeDummyBackend(DummyOptions options)
     return std::make_unique<DummyBackend>(options);
 }
 
-} // namespace beatloom::io
+} // namespace freestudio::io

@@ -1,13 +1,13 @@
-#include "beatloom/engine/AudioGraph.hpp"
-#include "beatloom/engine/SpscQueue.hpp"
-#include "beatloom/io/AudioBackend.hpp"
+#include "freestudio/engine/AudioGraph.hpp"
+#include "freestudio/engine/SpscQueue.hpp"
+#include "freestudio/io/AudioBackend.hpp"
 #include "check.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <memory>
 
-using namespace beatloom;
+using namespace freestudio;
 
 int main()
 {

@@ -1,8 +1,8 @@
-#include "beatloom/plugins/PluginNode.hpp"
+#include "freestudio/plugins/PluginNode.hpp"
 
 #include <algorithm>
 
-namespace beatloom::plugins {
+namespace freestudio::plugins {
 
 PluginChainNode::PluginChainNode(std::unique_ptr<engine::Node> source, std::vector<SandboxedPlugin*> chain)
     : source_(std::move(source)), chain_(std::move(chain))
@@ -83,4 +83,4 @@ void PluginInstrumentNode::process(const engine::ProcessContext& ctx, std::span<
     }
 }
 
-} // namespace beatloom::plugins
+} // namespace freestudio::plugins

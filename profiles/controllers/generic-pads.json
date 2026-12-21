@@ -1,7 +1,7 @@
 {
-  "format": "beatloom-controller",
+  "format": "freestudio-controller",
   "formatVersion": 1,
-  "id": "org.beatloom.generic-pads",
+  "id": "org.freestudio.generic-pads",
   "name": "Generic pad controller (GM drum notes 36-51)",
   "match": {"portName": []},
   "pads": {

@@ -1,12 +1,12 @@
-// The scan side of beatloom-plugin-host: loads plugin code, so it never runs inside the DAW.
-#include "beatloom/plugins/ClapHost.hpp"
-#include "beatloom/plugins/HostProcess.hpp"
-#include "beatloom/plugins/Lv2Host.hpp"
-#include "beatloom/plugins/Vst3Scan.hpp"
+// The scan side of freestudio-plugin-host: loads plugin code, so it never runs inside the DAW.
+#include "freestudio/plugins/ClapHost.hpp"
+#include "freestudio/plugins/HostProcess.hpp"
+#include "freestudio/plugins/Lv2Host.hpp"
+#include "freestudio/plugins/Vst3Scan.hpp"
 
 #include <cstdio>
 
-namespace beatloom::plugins {
+namespace freestudio::plugins {
 
 int runScanHelper(PluginFormat format, const std::string& path)
 {
@@ -25,4 +25,4 @@ int runScanHelper(PluginFormat format, const std::string& path)
     return error.empty() || !found.empty() ? 0 : 2;
 }
 
-} // namespace beatloom::plugins
+} // namespace freestudio::plugins

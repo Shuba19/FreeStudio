@@ -1,13 +1,13 @@
 // VST3 discovery from moduleinfo.json, without loading plugin code.
 // Hosting VST3 (audio processing) is the next step; see the design doc.
-#include "beatloom/plugins/Vst3Scan.hpp"
+#include "freestudio/plugins/Vst3Scan.hpp"
 
 #include "MiniJson.hpp"
 
 #include <fstream>
 #include <sstream>
 
-namespace beatloom::plugins {
+namespace freestudio::plugins {
 
 std::vector<PluginInfo> parseVst3ModuleInfo(std::string_view text, const std::string& bundlePath, std::string& error)
 {
@@ -70,4 +70,4 @@ std::vector<PluginInfo> scanVst3Bundle(const std::string& bundlePath, std::strin
     return parseVst3ModuleInfo(ss.str(), bundlePath, error);
 }
 
-} // namespace beatloom::plugins
+} // namespace freestudio::plugins

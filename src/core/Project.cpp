@@ -1,8 +1,8 @@
-#include "beatloom/core/Project.hpp"
+#include "freestudio/core/Project.hpp"
 
 #include <algorithm>
 
-namespace beatloom::core {
+namespace freestudio::core {
 
 bool Pattern::toggleStep(const std::string& channelId, int step)
 {
@@ -31,4 +31,4 @@ double Project::ticksToSeconds(Ticks t) const
     return static_cast<double>(t) / static_cast<double>(kPpq) * 60.0 / tempoBpm;
 }
 
-} // namespace beatloom::core
+} // namespace freestudio::core

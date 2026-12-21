@@ -1,5 +1,5 @@
-// LV2 hosting through lilv. Runs only inside beatloom-plugin-host and the scan helper.
-#include "beatloom/plugins/Lv2Host.hpp"
+// LV2 hosting through lilv. Runs only inside freestudio-plugin-host and the scan helper.
+#include "freestudio/plugins/Lv2Host.hpp"
 
 #include <lilv/lilv.h>
 #include <lv2/atom/atom.h>
@@ -16,7 +16,7 @@
 #include <map>
 #include <mutex>
 
-namespace beatloom::plugins {
+namespace freestudio::plugins {
 
 namespace {
 
@@ -321,7 +321,7 @@ public:
                                                         &Lv2Instance::getPortValue, this, 0, features_.data());
         if (!state)
             return std::nullopt;
-        char* s = lilv_state_to_string(world(), &gMap, &gUnmap, state, "urn:beatloom:state", nullptr);
+        char* s = lilv_state_to_string(world(), &gMap, &gUnmap, state, "urn:freestudio:state", nullptr);
         lilv_state_free(state);
         if (!s)
             return std::nullopt;
@@ -453,4 +453,4 @@ std::unique_ptr<PluginInstance> loadLv2Plugin(const std::string& uri, std::strin
     return std::make_unique<Lv2Instance>(p, describe(p));
 }
 
-} // namespace beatloom::plugins
+} // namespace freestudio::plugins

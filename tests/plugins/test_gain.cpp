@@ -14,7 +14,7 @@
 #include <thread>
 
 #ifndef BL_PLUGIN_ID
-#define BL_PLUGIN_ID "org.beatloom.test.gain"
+#define BL_PLUGIN_ID "org.freestudio.test.gain"
 #endif
 
 namespace {
@@ -22,7 +22,7 @@ namespace {
 const char* kFeatures[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT, CLAP_PLUGIN_FEATURE_UTILITY, nullptr};
 
 const clap_plugin_descriptor kDesc = {
-    CLAP_VERSION_INIT, BL_PLUGIN_ID, "Test Gain", "Beatloom Tests", "", "", "", "1.0.0", "Gain for tests", kFeatures};
+    CLAP_VERSION_INIT, BL_PLUGIN_ID, "Test Gain", "FreeStudio Tests", "", "", "", "1.0.0", "Gain for tests", kFeatures};
 
 struct Gain {
     clap_plugin plugin;

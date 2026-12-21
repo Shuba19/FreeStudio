@@ -1,8 +1,8 @@
-#include "beatloom/plugins/PackPlugins.hpp"
+#include "freestudio/plugins/PackPlugins.hpp"
 
 #include <sstream>
 
-namespace beatloom::plugins {
+namespace freestudio::plugins {
 
 std::vector<RequirementStatus> checkRequirements(const packages::PackManifest& manifest, const PluginRegistry& registry)
 {
@@ -91,7 +91,7 @@ std::optional<std::string> base64Decode(std::string_view in)
 
 std::string writePreset(const PluginPreset& p)
 {
-    return "beatloom-preset\t1\nplugin\t" + escapeField(p.pluginKey) + "\nplugin-name\t" + escapeField(p.pluginName) +
+    return "freestudio-preset\t1\nplugin\t" + escapeField(p.pluginKey) + "\nplugin-name\t" + escapeField(p.pluginName) +
            "\nname\t" + escapeField(p.name) + "\nstate\t" + base64Encode(p.state) + "\n";
 }
 
@@ -99,7 +99,7 @@ std::optional<PluginPreset> readPreset(std::string_view text)
 {
     std::istringstream in{std::string(text)};
     std::string line;
-    if (!std::getline(in, line) || line != "beatloom-preset\t1")
+    if (!std::getline(in, line) || line != "freestudio-preset\t1")
         return std::nullopt;
     PluginPreset p;
     bool haveState = false;
@@ -139,4 +139,4 @@ packages::PackManifest presetManifest(const PluginPreset& preset, const std::str
     return m;
 }
 
-} // namespace beatloom::plugins
+} // namespace freestudio::plugins

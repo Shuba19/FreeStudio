@@ -1,15 +1,15 @@
 // Plugin management without running any plugin code: records, registry, cache, VST3 metadata,
 // presets and pack requirements.
-#include "beatloom/plugins/PackPlugins.hpp"
-#include "beatloom/plugins/PluginRegistry.hpp"
-#include "beatloom/plugins/Vst3Scan.hpp"
+#include "freestudio/plugins/PackPlugins.hpp"
+#include "freestudio/plugins/PluginRegistry.hpp"
+#include "freestudio/plugins/Vst3Scan.hpp"
 #include "check.hpp"
 
 #include <cstdio>
 #include <filesystem>
 #include <unistd.h>
 
-using namespace beatloom::plugins;
+using namespace freestudio::plugins;
 
 static PluginInfo make(PluginFormat f, std::string id, std::string name, PluginKind kind, std::string path)
 {
@@ -153,16 +153,16 @@ int main()
         CHECK(back.has_value());
         CHECK(back->state == p.state);
         CHECK(back->name == p.name);
-        CHECK(!readPreset("beatloom-preset\t1\nplugin\tbad\nstate\t\n"));
+        CHECK(!readPreset("freestudio-preset\t1\nplugin\tbad\nstate\t\n"));
 
-        auto m = presetManifest(p, "squelch.blpreset");
-        CHECK(m.type == beatloom::packages::PackType::Preset);
+        auto m = presetManifest(p, "squelch.fspreset");
+        CHECK(m.type == freestudio::packages::PackType::Preset);
         CHECK(m.plugins.size() == 1 && m.plugins[0].format == "clap" && m.plugins[0].id == "com.x.lead");
     }
 
     // Pack requirements for the import dialog.
     {
-        beatloom::packages::PackManifest m;
+        freestudio::packages::PackManifest m;
         m.plugins = {{"clap", "com.x.lead", false}, {"lv2", "urn:missing", true}};
         auto st = checkRequirements(m, reg);
         CHECK(st.size() == 2);

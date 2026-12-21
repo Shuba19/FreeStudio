@@ -1,8 +1,8 @@
-#include "beatloom/io/AudioDeviceManager.hpp"
+#include "freestudio/io/AudioDeviceManager.hpp"
 
 #include <algorithm>
 
-namespace beatloom::io {
+namespace freestudio::io {
 
 AudioDeviceManager::AudioDeviceManager(BackendFactory factory) : factory_(std::move(factory)) {}
 
@@ -291,4 +291,4 @@ void AudioDeviceManager::stopWatching()
     }
 }
 
-} // namespace beatloom::io
+} // namespace freestudio::io

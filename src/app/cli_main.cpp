@@ -1,10 +1,10 @@
-#include "beatloom/core/Project.hpp"
-#include "beatloom/engine/AudioGraph.hpp"
-#include "beatloom/io/AudioBackend.hpp"
-#include "beatloom/io/AudioDeviceManager.hpp"
-#include "beatloom/io/AudioSettings.hpp"
-#include "beatloom/io/LatencyProbe.hpp"
-#include "beatloom/io/WavWriter.hpp"
+#include "freestudio/core/Project.hpp"
+#include "freestudio/engine/AudioGraph.hpp"
+#include "freestudio/io/AudioBackend.hpp"
+#include "freestudio/io/AudioDeviceManager.hpp"
+#include "freestudio/io/AudioSettings.hpp"
+#include "freestudio/io/LatencyProbe.hpp"
+#include "freestudio/io/WavWriter.hpp"
 #include "midi_cli.hpp"
 #include "plugins_cli.hpp"
 #include "rig_cli.hpp"
@@ -19,17 +19,17 @@
 #include <thread>
 #include <vector>
 
-using namespace beatloom;
+using namespace freestudio;
 
 static void usage()
 {
     std::puts(
-        "usage: beatloom-cli render <out.wav> [seconds]\n"
-        "       beatloom-cli devices [--backend B]\n"
-        "       beatloom-cli play    [seconds] [audio options]\n"
-        "       beatloom-cli watch   [seconds] [audio options]   play and report hotplug/device loss\n"
-        "       beatloom-cli latency [audio options]             loopback cable from output to input 1\n"
-        "       beatloom-cli settings                            print the saved settings\n"
+        "usage: freestudio-cli render <out.wav> [seconds]\n"
+        "       freestudio-cli devices [--backend B]\n"
+        "       freestudio-cli play    [seconds] [audio options]\n"
+        "       freestudio-cli watch   [seconds] [audio options]   play and report hotplug/device loss\n"
+        "       freestudio-cli latency [audio options]             loopback cable from output to input 1\n"
+        "       freestudio-cli settings                            print the saved settings\n"
         "\n"
         "audio options (default: the saved settings, else Auto at 48000 Hz / 256):\n"
         "  --backend auto|pipewire|jack|alsa|dummy\n"
@@ -43,7 +43,7 @@ static void usage()
     vinylUsage();
     midiUsage();
     rigUsage();
-    std::puts("\nplugins:\n       beatloom-cli plugins ...   scan, list and try LV2/CLAP plugins (run without args for help)");
+    std::puts("\nplugins:\n       freestudio-cli plugins ...   scan, list and try LV2/CLAP plugins (run without args for help)");
 }
 
 struct Options {
