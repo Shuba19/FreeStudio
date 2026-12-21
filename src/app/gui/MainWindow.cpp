@@ -172,7 +172,7 @@ void MainWindow::buildPanels()
     auto* pianoPanel = new Panel("Piano roll");
     auto* piano = new PianoRoll(s_);
     piano->addChips(*pianoPanel);
-    pianoPanel->setContent(piano);
+    pianoPanel->setContent(piano->frame());
     piano_ = pianoPanel;
     connect(rack, &ChannelRack::openPianoRoll, this, [this, piano] {
         if (!piano_->isVisible())
@@ -184,7 +184,7 @@ void MainWindow::buildPanels()
     auto* listPanel = new Panel("Playlist");
     auto* list = new Playlist(s_);
     list->addChips(*listPanel);
-    listPanel->setContent(list);
+    listPanel->setContent(list->frame());
     playlist_ = listPanel;
     const auto listTitle = [this, listPanel] { listPanel->setSubtitle(QString("%1 bars").arg(s_.project().songLength() / core::kBarTicks)); };
 
