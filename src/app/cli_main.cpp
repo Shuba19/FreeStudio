@@ -5,12 +5,14 @@
 #include "beatloom/io/AudioSettings.hpp"
 #include "beatloom/io/LatencyProbe.hpp"
 #include "beatloom/io/WavWriter.hpp"
+#include "midi_cli.hpp"
 #include "vinyl_cli.hpp"
 
 #include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -37,6 +39,7 @@ static void usage()
         "  --exclusive        PipeWire: force our rate and buffer on the graph\n"
         "  --save             save these options as the new settings");
     vinylUsage();
+    midiUsage();
 }
 
 struct Options {
@@ -213,6 +216,8 @@ int main(int argc, char** argv)
     }
     const std::string cmd = argv[1];
     if (const int rc = vinylCommand(cmd, argc, argv); rc >= 0)
+        return rc;
+    if (const int rc = midiCliCommand(cmd, argc, argv); rc >= 0)
         return rc;
 
     if (cmd == "render" && argc >= 3) {

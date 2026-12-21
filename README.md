@@ -22,6 +22,13 @@ ctest --test-dir build --output-on-failure
 ./build/src/app/beatloom-cli play 2              # live, Auto picks PipeWire > JACK > ALSA
 ./build/src/app/beatloom                         # placeholder Qt window
 ./build/src/app/beatloom-cli scratch loop.wav serato_2a   # scratch a sample with a timecode record
+
+# Pad controllers and MIDI (needs libasound2-dev for devices; logic and tests build without it)
+./build/src/app/beatloom-cli pads-demo pads.wav  # scripted pad performance with note repeat, no hardware
+./build/src/app/beatloom-cli midi list           # MIDI devices and the controller profile each matches
+./build/src/app/beatloom-cli midi monitor 30     # print what your controller sends (check a profile)
+./build/src/app/beatloom-cli midi learn mixer/1/volume
+./build/src/app/beatloom-cli pads 120            # play the test kit live from your pads (JACK/PipeWire)
 ```
 
 ## Audio cards and drivers
@@ -56,6 +63,8 @@ For real-time priority add yourself to the `audio` group (or install rtkit); the
 | `src/packages` | `.blpack` packs | Manifest model and validation (IDs, versions, zip-slip, blocked executables). |
 | `src/io` | Audio I/O | `AudioBackend` interface; PipeWire, JACK, ALSA, dummy and offline backends; device manager (fallback, hotplug, reconnect); settings file; latency probe; WAV writer. |
 | `src/vinyl` | Turntable vinyl control | Timecode formats, decoder, scratch deck. See `docs/turntable-vinyl-control.md`. |
+| `src/midi` | Controllers | MIDI parsing, controller profiles, MIDI learn, pad mode (banks, note repeat, 16 levels, choke), ALSA device detection. |
+| `profiles/controllers` | Profiles | One JSON file per controller model. Values marked as unchecked need a hardware owner to confirm. |
 | `src/app` | Apps | `beatloom-cli` and the Qt GUI. |
 | `tests` | Unit tests | Plain CTest executables; move to Catch2 as they grow. |
 

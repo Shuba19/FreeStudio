@@ -1,0 +1,24 @@
+{
+  "format": "beatloom-controller",
+  "formatVersion": 1,
+  "id": "com.akaipro.mpk-mini-mk3",
+  "name": "Akai MPK mini mk3",
+  "vendor": "Akai Professional",
+  "_note": "8 pads x 2 hardware banks are folded into one 16-pad bank (bank A = pads 1-8, bank B = pads 9-16). Notes and CCs are factory defaults from memory, NOT yet checked on hardware.",
+  "match": {"portName": ["MPK mini 3", "MPK Mini Mk3", "MPKmini3"]},
+  "pads": {
+    "channel": 10,
+    "banks": [[36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51]]
+  },
+  "controls": [
+    {"id": "knob1", "label": "K1", "type": "cc", "channel": 1, "number": 70},
+    {"id": "knob2", "label": "K2", "type": "cc", "channel": 1, "number": 71},
+    {"id": "knob3", "label": "K3", "type": "cc", "channel": 1, "number": 72},
+    {"id": "knob4", "label": "K4", "type": "cc", "channel": 1, "number": 73},
+    {"id": "knob5", "label": "K5", "type": "cc", "channel": 1, "number": 74},
+    {"id": "knob6", "label": "K6", "type": "cc", "channel": 1, "number": 75},
+    {"id": "knob7", "label": "K7", "type": "cc", "channel": 1, "number": 76},
+    {"id": "knob8", "label": "K8", "type": "cc", "channel": 1, "number": 77},
+    {"id": "joystickX", "label": "Joystick X", "type": "pitchbend", "channel": 1}
+  ]
+}

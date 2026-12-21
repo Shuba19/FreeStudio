@@ -2,7 +2,7 @@
 function(beatloom_test name)
   add_executable(${name} ${name}.cpp)
   target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-  target_link_libraries(${name} PRIVATE beatloom::core beatloom::engine beatloom::io beatloom::packages beatloom::vinyl)
+  target_link_libraries(${name} PRIVATE beatloom::core beatloom::engine beatloom::io beatloom::packages beatloom::vinyl beatloom::midi)
   add_test(NAME ${name} COMMAND ${name})
 endfunction()
 
@@ -13,3 +13,5 @@ beatloom_test(test_vinyl)
 beatloom_test(test_audio_io)
 # White-box access to the io module's private helpers (sample formats, FIFO).
 target_include_directories(test_audio_io PRIVATE ${PROJECT_SOURCE_DIR}/src/io)
+beatloom_test(test_midi)
+target_compile_definitions(test_midi PRIVATE BEATLOOM_TEST_PROFILE_DIR="${PROJECT_SOURCE_DIR}/profiles/controllers")

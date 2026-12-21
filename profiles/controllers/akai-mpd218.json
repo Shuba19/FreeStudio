@@ -1,0 +1,27 @@
+{
+  "format": "beatloom-controller",
+  "formatVersion": 1,
+  "id": "com.akaipro.mpd218",
+  "name": "Akai MPD218",
+  "vendor": "Akai Professional",
+  "_note": "Factory preset 1 values from memory, NOT yet checked on hardware. Verify with: beatloom-cli midi monitor",
+  "match": {"portName": ["MPD218"]},
+  "pads": {
+    "channel": 10,
+    "polyPressure": false,
+    "channelPressure": true,
+    "banks": [
+      [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51],
+      [52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67],
+      [68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83]
+    ]
+  },
+  "controls": [
+    {"id": "knob1", "label": "Knob 1", "type": "cc", "channel": 1, "number": 3},
+    {"id": "knob2", "label": "Knob 2", "type": "cc", "channel": 1, "number": 9},
+    {"id": "knob3", "label": "Knob 3", "type": "cc", "channel": 1, "number": 12},
+    {"id": "knob4", "label": "Knob 4", "type": "cc", "channel": 1, "number": 13},
+    {"id": "knob5", "label": "Knob 5", "type": "cc", "channel": 1, "number": 14},
+    {"id": "knob6", "label": "Knob 6", "type": "cc", "channel": 1, "number": 15}
+  ]
+}
