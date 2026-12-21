@@ -19,9 +19,10 @@ struct RenderResult {
 
 /// Renders the song (or one pass of a pattern) as fast as possible, plus `tailSeconds` for reverb
 /// to ring out. Uses its own engine, so live playback is not disturbed. `progress` gets 0..1 and
-/// returns false to cancel.
+/// returns false to cancel. `threads` as in StudioNode::setThreads(); it does not change the result.
 [[nodiscard]] RenderResult renderProject(const core::Project& project, PlayOptions options, SampleBank& bank,
                                          const plugins::PluginRegistry& registry, double sampleRate = 48000.0,
-                                         double tailSeconds = 3.0, const std::function<bool(double)>& progress = {});
+                                         double tailSeconds = 3.0, const std::function<bool(double)>& progress = {},
+                                         int threads = 0);
 
 } // namespace freestudio::studio

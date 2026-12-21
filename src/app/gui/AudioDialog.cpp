@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <thread>
 
 namespace freestudio::app {
 
@@ -38,6 +39,7 @@ AudioDialog::AudioDialog(Studio& studio, QWidget* parent) : QDialog(parent), s_(
     rate_ = new QComboBox;
     buffer_ = new QComboBox;
     master_ = new QComboBox;
+    threads_ = new QComboBox;
     inputs_ = new QLineEdit;
     for (auto* c : {output_, input_})
         c->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
@@ -53,6 +55,13 @@ AudioDialog::AudioDialog(Studio& studio, QWidget* parent) : QDialog(parent), s_(
     for (const auto b : io::commonBufferSizes())
         buffer_->addItem(QString("%1 samples").arg(b), b);
     buffer_->setCurrentIndex(std::max(0, buffer_->findData(config_.bufferSize)));
+    const int automatic = engine::WorkerPool::automaticThreads();
+    const int cores = std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 1, engine::WorkerPool::kMaxThreads);
+    threads_->addItem(automatic == 1 ? QString("Automatic (1)") : QString("Automatic (%1 of %2)").arg(automatic).arg(cores), 0u);
+    threads_->addItem("1, no multithreading", 1u);
+    for (int t = 2; t <= std::max(cores, static_cast<int>(config_.threads)); ++t)
+        threads_->addItem(QString::number(t), static_cast<unsigned>(t));
+    threads_->setCurrentIndex(std::max(0, threads_->findData(config_.threads)));
     QStringList in;
     for (const auto c : config_.inputChannels)
         in << QString::number(c + 1);
@@ -66,6 +75,7 @@ AudioDialog::AudioDialog(Studio& studio, QWidget* parent) : QDialog(parent), s_(
     form->addRow("Input channels", inputs_);
     form->addRow("Sample rate", rate_);
     form->addRow("Buffer", buffer_);
+    form->addRow("CPU threads", threads_);
     status_ = new QLabel;
     status_->setWordWrap(true);
     box->addWidget(status_);
@@ -131,6 +141,7 @@ void AudioDialog::applySettings()
     config_.sampleRate = rate_->currentData().toDouble();
     config_.bufferSize = buffer_->currentData().toUInt();
     config_.inputChannels = *channels;
+    config_.threads = threads_->currentData().toUInt();
     if (const auto left = master_->currentData().toUInt(); left != config_.masterLeft) {
         config_.masterLeft = left;
         config_.masterRight = left + 1;
@@ -152,10 +163,15 @@ void AudioDialog::showStatus()
     }
     const auto c = a.actualConfig();
     const auto l = a.latency();
+    const auto& pool = s_.node().workers();
+    const QString threads = pool.usableThreads() == pool.threads()
+                                ? QString(" Mixer threads: %1.").arg(pool.threads())
+                                : QString(" Mixer threads: %1 of %2, the others got no real-time priority.")
+                                      .arg(pool.usableThreads()).arg(pool.threads());
     status_->setText(QString("Running on %1 at %2 kHz with %3 samples. Output delay %4 ms, there and back %5 ms. Dropouts: %6.%7")
                          .arg(kindName(a.activeBackend())).arg(c.sampleRate / 1000).arg(c.bufferSize)
                          .arg(l.outputMs(), 0, 'f', 1).arg(l.roundTripMs(), 0, 'f', 1).arg(a.xruns())
-                         .arg(a.realtime() ? "" : " Your user has no real-time priority, so small buffers may crackle."));
+                         .arg(a.realtime() ? "" : " Your user has no real-time priority, so small buffers may crackle.") + threads);
 }
 
 } // namespace freestudio::app

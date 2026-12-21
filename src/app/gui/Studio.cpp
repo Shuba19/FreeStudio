@@ -675,6 +675,7 @@ void Studio::openAudio(const io::AudioConfig& config, bool remember)
 {
     devices_.stopWatching();
     devices_.close();
+    node_->setThreads(static_cast<int>(config.threads));   // safe here: no audio thread is running
     callback_ = std::make_unique<io::GraphCallback>(graph_, config.masterLeft, config.masterRight);
     if (!devices_.open(config, *callback_))
         Q_EMIT message("No audio: " + qs(devices_.lastError()));
@@ -849,7 +850,8 @@ QString Studio::exportWav(const QString& path, bool song, double sampleRate, con
     studio::PlayOptions o;
     o.songMode = song;
     o.patternId = patternId_;
-    const auto r = studio::renderProject(p, o, bank_, registry_, sampleRate, 3.0, progress);
+    const auto r = studio::renderProject(p, o, bank_, registry_, sampleRate, 3.0, progress,
+                                         static_cast<int>(devices_.wantedConfig().threads));
     if (r.cancelled)
         return "Export cancelled.";
     if (r.left.empty())

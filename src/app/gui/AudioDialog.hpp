@@ -24,7 +24,7 @@ private:
     Studio& s_;
     io::AudioConfig config_;
     std::vector<io::DeviceInfo> devices_;
-    QComboBox *driver_, *output_, *input_, *rate_, *buffer_, *master_;
+    QComboBox *driver_, *output_, *input_, *rate_, *buffer_, *master_, *threads_;
     QLineEdit* inputs_;
     QLabel* status_;
 };
