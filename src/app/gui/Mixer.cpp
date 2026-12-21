@@ -1,44 +1,60 @@
 #include "Mixer.hpp"
 
+#include "StripKnob.hpp"
+
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QInputDialog>
 #include <QMenu>
 #include <QMouseEvent>
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace freestudio::app {
 
 namespace {
-constexpr double kStrip = 60, kGap = 5;
-double meterTop(const QRectF& strip) { return strip.top() + 113; }
+constexpr double kStrip = 70, kGap = 5;
+double meterTop(const QRectF& strip) { return strip.top() + 148; }
 
 /// Meter position of a level: -48 dBFS at the bottom, 0 at the top.
 double meterPosition(float level)
 {
     return level < 1e-5f ? 0.0 : std::clamp(1.0 + 20.0 * std::log10(static_cast<double>(level)) / 48.0, 0.0, 1.0);
 }
-QString db(double v)
-{
-    const auto d = static_cast<double>(core::faderDb(static_cast<float>(v)));
-    return v <= 0.001 ? QString("−∞ dB") : QString("%1%2 dB").arg(d >= 0 ? "+" : "").arg(d, 0, 'f', 1);
-}
-QString percent(double v) { return QString("%1%").arg(std::lround(v * 100)); }
 } // namespace
 
 Mixer::Mixer(Studio& studio, QWidget* parent) : Surface(parent), s_(studio)
 {
-    setMinimumSize(static_cast<int>(core::kInsertCount * (kStrip + kGap) + 16), 232);
-    connect(&s_, &Studio::projectChanged, this, &Surface::update);
-    connect(&s_, &Studio::selectionChanged, this, &Surface::update);
+    resizeToFit();
+    connect(&s_, &Studio::projectChanged, this, &Mixer::resizeToFit);
+    connect(&s_, &Studio::selectionChanged, this, [this] {
+        update();
+        if (std::exchange(shown_, s_.insert()) == s_.insert())
+            return;
+        for (auto* w = parentWidget(); w; w = w->parentWidget())
+            if (auto* area = qobject_cast<QScrollArea*>(w)) {   // a new track's strip is at the far end
+                const auto r = stripRect(s_.insert());
+                area->ensureVisible(static_cast<int>(r.center().x()), area->verticalScrollBar()->value(), static_cast<int>(r.width() / 2) + 8, 0);
+                break;
+            }
+    });
     setCached(true);
     connect(&s_, &Studio::tick, this, &Mixer::refresh);
+}
+
+void Mixer::resizeToFit()
+{
+    setMinimumSize(static_cast<int>(static_cast<double>(s_.project().mixer.size()) * (kStrip + kGap) + 16), 264);
+    update();
 }
 
 void Mixer::refresh()
 {
     bool dirty = false;
-    for (std::size_t i = 0; i < meters_.size(); ++i)
+    const auto& strips = s_.project().mixer;
+    for (std::size_t i = 0; i < std::min(strips.size(), meters_.size()); ++i)
         for (int c = 0; c < 2; ++c) {
             auto& m = meters_[i];
             const float peak = s_.node().takePeak(static_cast<int>(i), c);
@@ -54,7 +70,12 @@ void Mixer::refresh()
             }
             dirty = dirty || m.level[c] != was || m.hold[c] > 1e-3f;
         }
-    if (dirty)
+    const bool moving = s_.songMode() && s_.playing() && std::any_of(strips.begin(), strips.end(), [](const auto& m) {
+        return std::any_of(m.automation.begin(), m.automation.end(), [](const auto& l) { return l.enabled && l.points.size() > 1; });
+    });
+    if (moving)
+        update();   // automated pots and faders follow the song
+    else if (dirty)
         updateOverlay();
 }
 
@@ -87,8 +108,8 @@ void Mixer::strip(QPainter& p, int i, const QRectF& r)
         });
         menu.addAction("Reset strip", this, [this, i] {
             s_.editInsert(i, "Reset strip", [](core::MixerInsert& x) {
-                x.volume = 0.8f;
-                x.pan = x.reverbSend = x.delaySend = 0;
+                for (const auto& info : core::stripParams())
+                    x.*info.field = info.fallback;
                 x.muted = x.solo = false;
             });
         });
@@ -118,43 +139,56 @@ void Mixer::strip(QPainter& p, int i, const QRectF& r)
     }
     y += 30;
 
-    const auto key = QString("mix%1").arg(i);
-    const auto target = QString("mixer/%1/").arg(i);
-    const auto edit = [this, i, key](const char* label, float core::MixerInsert::*field) {
-        return [=, this](double v) {
-            s_.editInsert(i, label, [&](core::MixerInsert& x) { x.*field = static_cast<float>(v); }, key + label);
-        };
+    using P = core::StripParam;
+    const auto pot = [&](P param, double x, double top, double size, const QColor& c, bool bipolar) {
+        const QRectF at(x - size / 2, top, size, size);
+        knob(p, at, stripKnob(s_, i, param), c, bipolar);
+        if (const auto* l = m.lane(param)) {   // a dot marks automation, hollow when it is off
+            p.setPen(QPen(t.accent2, 1));
+            p.setBrush(l->enabled ? QBrush(t.accent2) : Qt::NoBrush);
+            p.drawEllipse(QPointF(at.right(), at.top() + 1), 2, 2);
+        }
     };
-    knob(p, QRectF(cx - 10, y, 20, 20),
-         {"Pan", static_cast<double>(m.pan), -1, 1, 0, edit("Pan", &core::MixerInsert::pan),
-          [](double v) { return std::abs(v) < 0.01 ? QString("centre") : QString("%1% %2").arg(std::lround(std::abs(v) * 100)).arg(v < 0 ? "left" : "right"); },
-          target + "pan"}, color, true);
-    y += 24;
-    if (i != 0 && !bus) {
-        knob(p, QRectF(cx - 22, y, 16, 16), {"Send to reverb", static_cast<double>(m.reverbSend), 0, 1, 0,
-             edit("Reverb send", &core::MixerInsert::reverbSend), percent, target + "reverb"}, rgb(0x5ec8ff));
-        knob(p, QRectF(cx + 6, y, 16, 16), {"Send to delay", static_cast<double>(m.delaySend), 0, 1, 0,
-             edit("Delay send", &core::MixerInsert::delaySend), percent, target + "delay"}, t.gold);
+    const auto label = [&](double x, double top, const char* text) {
         p.setFont(t.ui(7.5));
         p.setPen(t.dim);
-        p.drawText(QRectF(cx - 28, y + 16, 28, 9), Qt::AlignCenter, "REV");
-        p.drawText(QRectF(cx, y + 16, 28, 9), Qt::AlignCenter, "DLY");
+        p.drawText(QRectF(x - 16, top, 32, 9), Qt::AlignCenter, text);
+    };
+    const double column = 21;
+    pot(P::Gain, cx - column, y, 16, t.text, true);
+    pot(P::Drive, cx, y, 16, rgb(0xff8a5c), false);
+    pot(P::Filter, cx + column, y, 16, t.gold, true);
+    label(cx - column, y + 16, "GAIN");
+    label(cx, y + 16, "SAT");
+    label(cx + column, y + 16, "FILT");
+    y += 28;
+    pot(P::Pan, cx, y, 18, color, true);
+    label(cx - column - 1, y + 5, "PAN");
+    y += 22;
+    if (i != 0 && !bus) {
+        label(cx - column - 1, y + 4, "REV");
+        pot(P::ReverbSend, cx, y, 15, rgb(0x5ec8ff), false);
+        pot(P::ReverbPan, cx + column, y, 15, rgb(0x5ec8ff), true);
+        y += 18;
+        label(cx - column - 1, y + 4, "DLY");
+        pot(P::DelaySend, cx, y, 15, t.gold, false);
+        pot(P::DelayPan, cx + column, y, 15, t.gold, true);
     } else {
         p.setFont(t.ui(8.5));
         p.setPen(t.dim);
-        p.drawText(QRectF(r.left(), y + 4, r.width(), 14), Qt::AlignCenter, i == 0 ? "OUTPUT" : "SEND BUS");
+        p.drawText(QRectF(r.left(), y + 10, r.width(), 14), Qt::AlignCenter, i == 0 ? "OUTPUT" : "SEND BUS");
     }
     y = meterTop(r);
 
     // Fader; the meters beside it are in paintOverlay()
     const double bottom = r.bottom() - 26;
-    const double fx = r.left() + 42, travel = bottom - y - 12;
+    const double fx = r.left() + 48, travel = bottom - y - 12;
     p.setPen(t.line2);
     p.setBrush(t.lcd);
     p.drawRoundedRect(QRectF(fx - 2, y, 4, bottom - y), 2, 2);
     p.setPen(t.dim);
     p.drawLine(QPointF(fx - 7, y + 6 + travel * 0.2), QPointF(fx + 7, y + 6 + travel * 0.2));   // 0 dB
-    const double cap = y + 6 + travel * (1.0 - static_cast<double>(m.volume));
+    const double cap = y + 6 + travel * (1.0 - s_.stripValue(i, P::Volume));
     QLinearGradient cg(0, cap - 6, 0, cap + 6);
     cg.setColorAt(0, QColor(0xe9, 0xed, 0xf5));
     cg.setColorAt(1, QColor(0x9a, 0xa3, 0xb5));
@@ -162,7 +196,7 @@ void Mixer::strip(QPainter& p, int i, const QRectF& r)
     p.setBrush(cg);
     p.drawRoundedRect(QRectF(fx - 11, cap - 6, 22, 12), 3, 3);
     p.fillRect(QRectF(fx - 8, cap - 1, 16, 2), QColor(0x33, 0x33, 0x33));
-    Param v{"Volume", static_cast<double>(m.volume), 0, 1, 0.8, edit("Volume", &core::MixerInsert::volume), db, target + "volume"};
+    auto v = stripKnob(s_, i, P::Volume);
     v.dragPixels = std::max(40.0, travel);
     param(QRectF(fx - 13, y, 26, bottom - y), v);
 
@@ -188,7 +222,7 @@ void Mixer::paint(QPainter& p)
 void Mixer::paintOverlay(QPainter& p)
 {
     const auto& t = theme();
-    for (std::size_t i = 0; i < meters_.size(); ++i) {
+    for (std::size_t i = 0; i < std::min(s_.project().mixer.size(), meters_.size()); ++i) {
         const auto r = stripRect(static_cast<int>(i));
         const auto& meter = meters_[i];
         const double y = meterTop(r), bottom = r.bottom() - 26;

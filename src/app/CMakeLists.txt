@@ -14,7 +14,7 @@ if(FREESTUDIO_WITH_QT)
     # A library, so tests/test_gui.cpp can drive the same window.
     qt_add_library(freestudio_gui STATIC
       gui/AudioDialog.cpp gui/Bars.cpp gui/Browser.cpp gui/ChannelRack.cpp gui/MainWindow.cpp gui/Mixer.cpp gui/Panel.cpp
-      gui/Perform.cpp gui/PianoRoll.cpp gui/Playlist.cpp gui/RigView.cpp gui/Studio.cpp gui/Surface.cpp gui/Theme.cpp
+      gui/Perform.cpp gui/PianoRoll.cpp gui/PluginDialog.cpp gui/StripKnob.cpp gui/Playlist.cpp gui/RigView.cpp gui/Studio.cpp gui/Surface.cpp gui/Theme.cpp
       gui/TimeCanvas.cpp)
     target_include_directories(freestudio_gui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/gui)
     target_link_libraries(freestudio_gui PUBLIC Qt6::Widgets freestudio::studio)

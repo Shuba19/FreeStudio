@@ -21,9 +21,11 @@
 #include <QFile>
 #include <QKeyEvent>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QWheelEvent>
 
 #include <cmath>
 #include <functional>
@@ -79,6 +81,40 @@ void key(QWidget* w, int k, bool down, Qt::KeyboardModifiers m = Qt::NoModifier)
 {
     QKeyEvent e(down ? QEvent::KeyPress : QEvent::KeyRelease, k, m);
     QCoreApplication::sendEvent(w, &e);
+}
+
+/// Right-clicks and picks an entry by name ("Automate/Pan" opens the submenu's action).
+bool pick(QWidget* w, QPointF at, const QString& path)
+{
+    bool found = false;
+    QTimer poll;
+    int tries = 0;
+    QObject::connect(&poll, &QTimer::timeout, [&] {
+        auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+        if (!menu)
+            return;
+        auto* level = menu;
+        QAction* hit = nullptr;
+        for (const auto& part : path.split('/')) {
+            hit = nullptr;
+            for (auto* a : level ? level->actions() : QList<QAction*>{})
+                if (a->text() == part)
+                    hit = a;
+            level = hit ? hit->menu() : nullptr;
+        }
+        poll.stop();
+        menu->close();
+        if (hit) {
+            found = true;
+            hit->trigger();
+        }
+    });
+    poll.start(10);
+    click(w, at, Qt::RightButton);
+    while (poll.isActive() && ++tries < 200)
+        wait(10);
+    wait(30);
+    return found;
 }
 
 void shot(QWidget& w, const QString& name)
@@ -235,6 +271,93 @@ int main(int argc, char** argv)
         const double at = s.node().deck.seconds();
         drag(deck, c + QPointF(50, -30), c + QPointF(50, 40), 20);
         CHECK(waitFor([&] { return std::abs(s.node().deck.seconds() - at) > 0.05; }));
+    }
+
+    // Timeline: tracks from the right-click menu, clips, fades and automation.
+    {
+        auto* list = w.findChild<Playlist*>();
+        const auto before = s.project();
+        const double empty = list->height() - 8;
+        const auto tracks = before.tracks.size();
+        CHECK(pick(list, {500, empty}, "Insert MIDI track"));
+        CHECK(pick(list, {500, empty}, "Insert audio track"));
+        CHECK(s.project().tracks.size() == tracks + 2 && s.project().mixer.size() == before.mixer.size() + 2);
+        const auto midi = s.project().tracks[tracks], audio = s.project().tracks[tracks + 1];
+        CHECK(midi.kind == core::TrackKind::Midi && audio.kind == core::TrackKind::Audio);
+        CHECK(s.project().channel(midi.channelId) != nullptr);
+
+        // Scrolled to the end, the last rows sit at the bottom.
+        wait(40);
+        QWheelEvent wheel({300, 100}, list->mapToGlobal(QPointF(300, 100)), {}, {0, -120 * 40}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(list, &wheel);
+        wait(40);
+        shot(w, "timeline-empty");
+        const auto rowOf = [&](const QString& tip) {   // finds a track by its strip being selected on a head click
+            for (double y = 30; y < list->height(); y += 6) {
+                s.selectInsert(1);
+                click(list, {60, y});
+                if (s.project().mixer[static_cast<std::size_t>(s.insert())].name == tip.toStdString())
+                    return y + 20;
+            }
+            return -1.0;
+        };
+        const double my = rowOf(qs(midi.name));
+        CHECK(my > 0);
+        CHECK(s.channel() && s.channel()->id == midi.channelId);
+        const auto clips = s.project().playlist.size();
+        click(list, {190, my});   // an empty spot draws a clip with notes of its own
+        CHECK(s.project().playlist.size() == clips + 1);
+        CHECK(s.pattern().lanes.size() == 1 && s.pattern().lanes[0].channelId == midi.channelId);
+        s.editPattern("notes", [&](core::Pattern& p) { p.laneFor(midi.channelId).notes.push_back({0, core::kPpq, 64, 0.9f}); });
+
+        const double ay = rowOf(qs(audio.name));
+        CHECK(ay > 0);
+        s.edit("Drop", [&](core::Project& p) {
+            core::Clip c;
+            c.sample = "builtin:crash";
+            c.track = static_cast<int>(tracks + 1);
+            c.length = 2 * core::kBarTicks;
+            p.playlist.push_back(c);
+        });
+        const auto clip = [&]() -> const core::Clip& { return s.project().playlist[clips + 1]; };
+        wait(40);
+        CHECK(pick(list, {200, ay}, "Reverse"));
+        CHECK(clip().reversed);
+        CHECK(pick(list, {200, ay}, "Fade in/1 beat"));
+        CHECK(clip().fadeIn == core::kPpq);
+        CHECK(pick(list, {200, ay}, "Cut here"));
+        CHECK(s.project().playlist.size() == clips + 3);
+
+        // Every pot and the fader can be automated.
+        for (const auto& i : core::stripParams()) {
+            CHECK(pick(list, {60, my}, QString("Automate/%1").arg(i.name)));
+            CHECK(s.project().mixer[static_cast<std::size_t>(midi.insert)].lane(i.param) != nullptr);
+            s.undo();
+        }
+        const double again = rowOf(qs(audio.name));   // the lanes that came and went moved the rows
+        CHECK(pick(list, {60, again}, "Automate/Pan"));
+        const auto* lane = s.project().mixer[static_cast<std::size_t>(audio.insert)].lane(core::StripParam::Pan);
+        CHECK(lane != nullptr);
+        if (!lane)
+            TEST_MAIN_END();
+        const auto points = [&] { return s.project().mixer[static_cast<std::size_t>(audio.insert)].lane(core::StripParam::Pan)->points; };
+        const auto had = points().size();
+        wait(60);
+        const double ly = list->height() - 25;   // the new lane scrolled into view, last
+        drag(list, {400, ly}, {460, ly - 12});
+        CHECK(points().size() == had + 1);
+        CHECK(points().back().value > 0.1f);
+        shot(w, "timeline");
+        w.setWorkspace(MainWindow::Space::Mix);
+        wait(60);
+        shot(w, "timeline-mix");
+        w.setWorkspace(MainWindow::Space::Studio);
+        wait(40);
+
+        s.removeTrack(static_cast<int>(tracks + 1));
+        s.removeTrack(static_cast<int>(tracks));
+        CHECK(s.project().tracks == before.tracks && s.project().mixer == before.mixer);
+        CHECK(s.project().channels.size() == before.channels.size());
     }
 
     // Pedals: the footswitch bypasses, dragging reorders, both can be undone.

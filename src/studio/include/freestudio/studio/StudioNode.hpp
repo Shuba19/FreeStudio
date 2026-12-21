@@ -169,7 +169,7 @@ private:
     engine::SpscQueue<LiveNote, 512> live_;
     engine::SpscQueue<midi::MidiMessage, 256> ledOut_;
     engine::SpscQueue<float, 1024> scope_;
-    std::array<std::atomic<float>, core::kInsertCount * 2> tPeaks_{};
+    std::array<std::atomic<float>, core::kMaxInserts * 2> tPeaks_{};
     std::array<std::atomic<std::uint32_t>, kMaxChannels> tHits_{};
     std::atomic<double> tPosition_{0.0};
     std::atomic<bool> tPlaying_{false};
@@ -178,8 +178,8 @@ private:
 
     // Control side
     std::mutex control_;   // never taken on the audio thread
-    std::array<std::unique_ptr<rig::Pedalboard>, core::kInsertCount> boards_;
-    std::array<std::string, core::kInsertCount> rigJson_;
+    std::array<std::unique_ptr<rig::Pedalboard>, core::kMaxInserts> boards_;
+    std::array<std::string, core::kMaxInserts> rigJson_;
     std::vector<std::weak_ptr<plugins::SandboxedPlugin>> attached_;
     std::vector<std::shared_ptr<const Sample>> previews_;
     int inFlight_ = 0;

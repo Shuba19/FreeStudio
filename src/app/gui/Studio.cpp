@@ -138,6 +138,15 @@ void Studio::flush()
     dirty_ = !node_->publish(project_, options_, bank_, [this](const std::string& id) { return rack_->find(id); });
 }
 
+/// Strip numbers mean something else now: a microphone must not land on a stranger's channel.
+void Studio::resetRouting()
+{
+    if (liveInsert() >= core::kFixedInserts || static_cast<std::size_t>(std::max(0, liveInsert())) >= project_.mixer.size())
+        setLiveInsert(-1);
+    if (node_->deckInsert.load() >= core::kFixedInserts)
+        node_->deckInsert.store(8);
+}
+
 void Studio::undo()
 {
     if (undo_.empty())
@@ -145,6 +154,8 @@ void Studio::undo()
     auto step = std::move(undo_.back());
     undo_.pop_back();
     std::swap(step.project, project_);
+    if (step.project.mixer.size() != project_.mixer.size())
+        resetRouting();
     redo_.push_back(std::move(step));
     modified_ = true;
     changed();
@@ -158,6 +169,8 @@ void Studio::redo()
     auto step = std::move(redo_.back());
     redo_.pop_back();
     std::swap(step.project, project_);
+    if (step.project.mixer.size() != project_.mixer.size())
+        resetRouting();
     undo_.push_back(std::move(step));
     modified_ = true;
     changed();
@@ -167,6 +180,7 @@ void Studio::redo()
 void Studio::load(core::Project p, const QString& folder)
 {
     project_ = std::move(p);
+    resetRouting();
     folder_ = folder;
     undo_.clear();
     redo_.clear();
@@ -243,7 +257,7 @@ QString Studio::title() const
 void Studio::clampSelection()
 {
     channel_ = std::clamp(channel_, 0, std::max(0, static_cast<int>(project_.channels.size()) - 1));
-    insert_ = std::clamp(insert_, 0, core::kInsertCount - 1);
+    insert_ = std::clamp(insert_, 0, static_cast<int>(project_.mixer.size()) - 1);
     if (!project_.pattern(patternId_))
         patternId_ = project_.patterns.front().id;
 }
@@ -354,6 +368,10 @@ void Studio::replaceSample(int index, const std::string& source)
 
 void Studio::removeChannel(int index)
 {
+    if (const int t = project_.trackOfChannel(project_.channels[static_cast<std::size_t>(index)].id); t >= 0) {
+        Q_EMIT message("This is the instrument of track \"" + qs(project_.tracks[static_cast<std::size_t>(t)].name) + "\". Delete the track to remove it.");
+        return;
+    }
     edit("Delete channel", [&](core::Project& p) {
         const auto id = p.channels[static_cast<std::size_t>(index)].id;
         p.channels.erase(p.channels.begin() + index);
@@ -440,6 +458,91 @@ void Studio::editInsert(int index, const QString& label, const std::function<voi
         if (index >= 0 && static_cast<std::size_t>(index) < p.mixer.size())
             change(p.mixer[static_cast<std::size_t>(index)]);
     }, merge);
+}
+
+void Studio::setStripParam(int insert, core::StripParam param, double value, const QString& merge)
+{
+    const auto& info = core::info(param);
+    const auto v = static_cast<float>(std::clamp(value, static_cast<double>(info.min), static_cast<double>(info.max)));
+    bool switchedOff = false;
+    editInsert(insert, info.name, [&](core::MixerInsert& m) {
+        m.*info.field = v;
+        if (auto* l = m.lane(param); l && l->enabled) {
+            if (l->points.size() == 1) {
+                l->points.front().value = v;
+            } else if (l->points.size() > 1 && options_.songMode) {
+                l->enabled = false;
+                switchedOff = true;
+            }
+        }
+    }, merge);
+    if (switchedOff)
+        Q_EMIT message(QString("Automation of %1 is off now. Turn it back on in the timeline.").arg(QString(info.name).toLower()));
+}
+
+double Studio::stripValue(int insert, core::StripParam param) const
+{
+    if (insert < 0 || static_cast<std::size_t>(insert) >= project_.mixer.size())
+        return 0.0;
+    const auto& m = project_.mixer[static_cast<std::size_t>(insert)];
+    return static_cast<double>(options_.songMode ? m.valueAt(param, position()) : m.*core::info(param).field);
+}
+
+void Studio::automate(int insert, core::StripParam param)
+{
+    const auto& info = core::info(param);
+    editInsert(insert, "Automate " + QString(info.name).toLower(), [&](core::MixerInsert& m) {
+        if (auto* l = m.lane(param))
+            l->enabled = true;
+        else
+            m.automation.push_back({param, true, {{0, m.*info.field}}});
+    });
+    Q_EMIT automationAdded(insert);
+}
+
+int Studio::addTrack(core::TrackKind kind, int at, const QString& name)
+{
+    const auto word = kind == core::TrackKind::Midi ? "MIDI " : kind == core::TrackKind::Audio ? "Audio " : "Track ";
+    const auto count = std::count_if(project_.tracks.begin(), project_.tracks.end(), [&](const auto& t) { return t.kind == kind; });
+    const auto title = name.isEmpty() ? word + std::to_string(count + 1) : name.toStdString();
+    int index = -1;
+    if (kind != core::TrackKind::Pattern && project_.mixer.size() >= static_cast<std::size_t>(core::kMaxInserts)) {
+        Q_EMIT message(QString("The mixer is full: a project holds up to %1 channels.").arg(core::kMaxInserts));
+        return -1;
+    }
+    edit("Insert " + qs(title), [&](core::Project& p) { index = p.addTrack(kind, title, studio::paletteColor(p.tracks.size()), at); });
+    if (kind == core::TrackKind::Midi)
+        selectChannel(static_cast<int>(project_.channels.size()) - 1);
+    else if (kind == core::TrackKind::Audio)
+        selectInsert(static_cast<int>(project_.mixer.size()) - 1);
+    return index;
+}
+
+void Studio::removeTrack(int index)
+{
+    const int gone = index >= 0 && static_cast<std::size_t>(index) < project_.tracks.size() ? project_.tracks[static_cast<std::size_t>(index)].insert : -1;
+    edit("Delete track", [&](core::Project& p) { p.removeTrack(index); });
+    // The guitar and the turntable stay on their channel when the ones before it go.
+    if (gone >= core::kFixedInserts) {
+        if (const int live = liveInsert(); live >= gone)
+            node_->liveInsert.store(live == gone ? -1 : live - 1);
+        if (const int deck = node_->deckInsert.load(); deck >= gone)
+            node_->deckInsert.store(deck == gone ? 8 : deck - 1);
+    }
+    selectChannel(channel_);
+}
+
+void Studio::setInstrument(int index, const std::string& uri, const QString& name)
+{
+    editChannel(index, "Change instrument", [&](core::Channel& c) {
+        if (project_.trackOfChannel(c.id) < 0)
+            c.name = name.toStdString();   // a track's channel keeps the track's name
+        c.deviceUri = uri;
+        c.pluginState.clear();
+        c.sample.clear();
+        c.oneShot = false;
+        c.pianoRoll = true;
+    });
 }
 
 void Studio::editRig(int insert, const QString& label, const std::function<void(rig::Pedalboard&)>& change, const QString& merge)
@@ -687,12 +790,10 @@ void Studio::applyControl(const QString& target, double v)
     const auto f = static_cast<float>(v);
     const auto merge = "midi/" + target;
     if (parts.size() == 3 && parts[0] == "mixer") {
-        editInsert(parts[1].toInt(), "Mixer " + parts[2], [&](core::MixerInsert& m) {
-            if (parts[2] == "volume") m.volume = f;
-            else if (parts[2] == "pan") m.pan = f * 2 - 1;
-            else if (parts[2] == "reverb") m.reverbSend = f;
-            else if (parts[2] == "delay") m.delaySend = f;
-        }, merge);
+        if (const auto param = core::stripParamFromId(parts[2].toStdString())) {
+            const auto& info = core::info(*param);
+            setStripParam(parts[1].toInt(), *param, static_cast<double>(info.min + (info.max - info.min) * f), merge);
+        }
     } else if (parts.size() == 3 && parts[0] == "channel") {
         for (std::size_t i = 0; i < project_.channels.size(); ++i)
             if (qs(project_.channels[i].id) == parts[1])

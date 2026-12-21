@@ -1,5 +1,6 @@
 #include "freestudio/studio/StudioNode.hpp"
 
+#include "Strip.hpp"
 #include "Voices.hpp"
 #include "freestudio/rig/ChainPreset.hpp"
 
@@ -10,7 +11,8 @@
 
 namespace freestudio::studio {
 
-using core::kInsertCount;
+using core::kMaxInserts;
+using core::StripParam;
 
 namespace {
 
@@ -26,6 +28,12 @@ Gain gainOf(float volume, float pan, bool silent) noexcept
         return {};
     const float g = core::faderGain(volume);
     return {g * std::min(1.0f, 1.0f - pan), g * std::min(1.0f, 1.0f + pan)};
+}
+
+/// Equal-power fade: x runs 0..1 from silence to full.
+float fadeShape(double x) noexcept
+{
+    return static_cast<float>(std::sin(std::clamp(x, 0.0, 1.0) * std::numbers::pi / 2.0));
 }
 
 /// Swing moves every second 1/16 later, and stretches what lies between so nothing reorders.
@@ -74,11 +82,23 @@ struct StudioNode::Snapshot {
         double start = 0.0, end = 0.0;
         double origin = 0.0;   // timeline position of the pattern's or file's beginning
         int insert = 0;
+        double fadeIn = 0.0, fadeOut = 0.0;   // ticks
+        bool softStart = false;               // begins inside the sound: a tiny fade hides the cut
+        bool reversed = false;
     };
     struct Insert {
-        Gain gain;
-        float reverb = 0.0f, delay = 0.0f;
+        std::array<float, core::kStripParamCount> values{};
+        std::vector<core::AutomationLane> lanes;   // only the ones that play
+        bool silent = false, sends = false;
         std::vector<std::shared_ptr<plugins::SandboxedPlugin>> plugins;
+
+        [[nodiscard]] std::array<float, core::kStripParamCount> at(double tick) const noexcept
+        {
+            auto v = values;
+            for (const auto& l : lanes)
+                v[static_cast<std::size_t>(l.param)] = l.at(tick, v[static_cast<std::size_t>(l.param)]);
+            return v;
+        }
     };
 
     double ticksPerSecond = 1.0, bpm = 120.0, swing = 50.0;
@@ -89,7 +109,7 @@ struct StudioNode::Snapshot {
     std::vector<Channel> channels;
     std::vector<Pattern> patterns;
     std::vector<Clip> clips;
-    std::array<Insert, kInsertCount> inserts;
+    std::vector<Insert> inserts;     // as many as the project has strips, at least the fixed ones
 };
 
 struct StudioNode::State {
@@ -110,9 +130,11 @@ struct StudioNode::State {
     double clock = 0.0;   // never jumps back, so note repeat keeps its grid
 
     std::array<Gain, kMaxChannels> channelGain{};
-    std::array<Gain, kInsertCount> insertGain{};
-    std::array<float, kInsertCount> reverb{}, delay{};
-    std::array<std::array<std::vector<float>, 2>, kInsertCount> buses;
+    std::array<StripInput, kMaxInserts> stripInput;
+    std::array<Gain, kMaxInserts> insertGain{};
+    std::array<SendMatrix, kMaxInserts> reverb{}, delay{};
+    std::array<std::array<std::vector<float>, 2>, kMaxInserts> buses;
+    std::size_t strips = 0;   // how many the last block had
     std::array<std::vector<float>, 2> scratchIn, scratchOut;
 
     std::array<PluginNote, 128> pluginNotes{};
@@ -173,6 +195,10 @@ bool StudioNode::publish(const core::Project& project, const PlayOptions& option
     s->loop = options.loop;
     s->metronome = options.metronome;
 
+    const int strips = std::clamp(static_cast<int>(project.mixer.size()), core::kFixedInserts, kMaxInserts);
+    bool solo = false;
+    for (std::size_t i = 1; i < std::min<std::size_t>(project.mixer.size(), kMaxInserts); ++i)
+        solo = solo || project.mixer[i].solo;
     const auto channelCount = std::min<std::size_t>(project.channels.size(), kMaxChannels);
     std::size_t layout = channelCount;
     for (std::size_t i = 0; i < channelCount; ++i) {
@@ -197,7 +223,7 @@ bool StudioNode::publish(const core::Project& project, const PlayOptions& option
         out.setup.oneShot = c.oneShot;
         out.setup.chokeGroup = c.chokeGroup;
         out.gain = gainOf(c.volume, c.pan, c.muted);
-        out.insert = std::clamp(c.insert, 0, kInsertCount - 1);
+        out.insert = std::clamp(c.insert, 0, strips - 1);
         out.key = defaultKey(c);
         s->channels.push_back(std::move(out));
     }
@@ -237,6 +263,10 @@ bool StudioNode::publish(const core::Project& project, const PlayOptions& option
                 continue;
         }
         Snapshot::Clip out;
+        if (!c.sample.empty() && c.track >= 0 && static_cast<std::size_t>(c.track) < project.tracks.size())
+            out.insert = std::clamp(project.tracks[static_cast<std::size_t>(c.track)].insert, 0, strips - 1);
+        if (!c.sample.empty() && out.insert == 0 && solo)
+            continue;   // it plays straight into the master, so a soloed strip has to silence it here
         out.start = static_cast<double>(c.start);
         out.origin = static_cast<double>(c.start - c.offset);
         out.end = static_cast<double>(c.start + project.clipLength(c));
@@ -244,6 +274,10 @@ bool StudioNode::publish(const core::Project& project, const PlayOptions& option
             out.audio = bank.get(c.sample);
             if (!out.audio)
                 continue;
+            out.fadeIn = static_cast<double>(std::max<core::Ticks>(0, c.fadeIn));
+            out.fadeOut = static_cast<double>(std::max<core::Ticks>(0, c.fadeOut));
+            out.reversed = c.reversed;
+            out.softStart = c.reversed || c.offset > 0;
         } else {
             const auto it = std::find_if(project.patterns.begin(), project.patterns.end(),
                                          [&](const core::Pattern& p) { return p.id == c.patternId; });
@@ -264,23 +298,20 @@ bool StudioNode::publish(const core::Project& project, const PlayOptions& option
         s->to = static_cast<double>(core::kBarTicks);
     }
 
-    bool solo = false;
-    const auto strips = std::min<std::size_t>(project.mixer.size(), kInsertCount);
-    for (std::size_t i = 1; i < strips; ++i)
-        solo = solo || project.mixer[i].solo;
-    for (std::size_t i = 0; i < kInsertCount; ++i) {
+    s->inserts.resize(static_cast<std::size_t>(strips));
+    static const core::MixerInsert kDefaultStrip;
+    for (std::size_t i = 0; i < s->inserts.size(); ++i) {
         auto& out = s->inserts[i];
-        if (i >= strips) {
-            out.gain = {1.0f, 1.0f};
-            continue;
-        }
-        const auto& m = project.mixer[i];
+        const auto& m = i < project.mixer.size() ? project.mixer[i] : kDefaultStrip;
         const bool bus = i == 0 || i == core::kReverbInsert || i == core::kDelayInsert;
-        out.gain = gainOf(m.volume, m.pan, m.muted || (solo && !bus && !m.solo));
-        if (!bus) {
-            out.reverb = m.reverbSend * m.reverbSend;
-            out.delay = m.delaySend * m.delaySend;
-        }
+        for (const auto& info : core::stripParams())
+            out.values[static_cast<std::size_t>(info.param)] = m.*info.field;
+        if (options.songMode)
+            for (const auto& l : m.automation)
+                if (l.enabled && !l.points.empty())
+                    out.lanes.push_back(l);
+        out.silent = m.muted || (solo && !bus && !m.solo);
+        out.sends = !bus;
         for (const auto& slot : m.plugins)
             if (auto p = findPlugin && !slot.bypassed ? findPlugin(slot.id) : nullptr)
                 out.plugins.push_back(std::move(p));
@@ -296,7 +327,7 @@ bool StudioNode::publish(const core::Project& project, const PlayOptions& option
 void StudioNode::syncRigs(const core::Project& project)
 {
     std::lock_guard lock(control_);
-    for (std::size_t i = 0; i < kInsertCount; ++i) {
+    for (std::size_t i = 0; i < boards_.size(); ++i) {
         const std::string wanted = i < project.mixer.size() ? project.mixer[i].rig : std::string();
         if (wanted == rigJson_[i])
             continue;
@@ -377,6 +408,8 @@ void StudioNode::prepare(double sampleRate, std::uint32_t maxFrames)
     prepared_ = true;
     auto& st = *state_;
     st.voices.prepare(sampleRate);
+    for (auto& s : st.stripInput)
+        s.prepare(sampleRate);
     for (auto& bus : st.buses)
         for (auto& side : bus)
             side.assign(maxFrames, 0.0f);
@@ -579,15 +612,30 @@ void StudioNode::sequence(std::uint32_t frames) noexcept
                     const double perFrame = c.audio->sampleRate / sampleRate_;
                     const auto a = static_cast<std::uint32_t>(std::max(0.0, (std::max(from, c.start) - blockStart) / ticksPerFrame));
                     const auto b = std::min(frames, static_cast<std::uint32_t>((std::min(to, c.end) - blockStart) / ticksPerFrame + 0.5));
-                    const double origin = (blockStart - c.origin) / s.ticksPerSecond * sampleRate_;
+                    const double framesPerTick = 1.0 / ticksPerFrame;
+                    // Frames into the file. A reversed clip reads the same part from its end.
+                    const double origin = (blockStart - c.origin) * framesPerTick;
+                    const double mirror = (c.start - c.origin + c.end - c.origin) * framesPerTick;
+                    // Frames into and left of the clip, for the fades. 2 ms at a cut hides the click.
+                    const double begin = (blockStart - c.start) * framesPerTick, length = (c.end - c.start) * framesPerTick;
+                    const double soft = 0.002 * sampleRate_;
+                    const double fadeIn = std::max(c.fadeIn * framesPerTick, c.softStart ? soft : 0.0);
+                    const double fadeOut = std::max(c.fadeOut * framesPerTick, soft);
+                    const double last = static_cast<double>(c.audio->left.size()) - 1.0;
                     for (std::uint32_t i = a; i < b; ++i) {
-                        const double pos = std::max(0.0, (origin + i) * perFrame);
+                        const double at = origin + i, pos = (c.reversed ? mirror - at : at) * perFrame;
+                        if (pos < 0.0 || pos >= last)
+                            continue;
                         const auto k = static_cast<std::size_t>(pos);
-                        if (k + 1 >= c.audio->left.size())
-                            break;
                         const auto t = static_cast<float>(pos - static_cast<double>(k));
-                        bus[0][i] += c.audio->left[k] + (c.audio->left[k + 1] - c.audio->left[k]) * t;
-                        bus[1][i] += c.audio->right[k] + (c.audio->right[k + 1] - c.audio->right[k]) * t;
+                        const double in = begin + i, out = length - in;
+                        float g = 1.0f;
+                        if (in < fadeIn)
+                            g *= fadeShape(in / fadeIn);
+                        if (out < fadeOut)
+                            g *= fadeShape(out / fadeOut);
+                        bus[0][i] += g * (c.audio->left[k] + (c.audio->left[k + 1] - c.audio->left[k]) * t);
+                        bus[1][i] += g * (c.audio->right[k] + (c.audio->right[k + 1] - c.audio->right[k]) * t);
                     }
                 }
             }
@@ -686,20 +734,32 @@ void StudioNode::mix(const engine::ProcessContext& ctx, std::span<float> left, s
     }
     st.pluginMidiCount = 0;
 
-    const auto deckTo = static_cast<std::size_t>(std::clamp(deckInsert.load(std::memory_order_relaxed), 0, kInsertCount - 1));
+    const auto deckTo = static_cast<std::size_t>(std::clamp(deckInsert.load(std::memory_order_relaxed), 0,
+                                                             static_cast<int>(s.inserts.size()) - 1));
     deck.process(ctx.inputLeft, ctx.inputRight, st.buses[deckTo][0].data(), st.buses[deckTo][1].data(), n);
-    if (const int to = liveInsert.load(std::memory_order_relaxed); to >= 0 && to < kInsertCount) {
+    if (const int to = liveInsert.load(std::memory_order_relaxed); to >= 0 && static_cast<std::size_t>(to) < s.inserts.size()) {
         auto& bus = st.buses[static_cast<std::size_t>(to)];
         liveInput.process(ctx, std::span(bus[0].data(), n), std::span(bus[1].data(), n));
     }
 
-    // Inserts 1..9, then the two send buses, then the master.
-    for (int step = 1; step <= kInsertCount; ++step) {
-        const auto i = static_cast<std::size_t>(step % kInsertCount);
+    // Strips that were not there before start clean instead of gliding from old settings.
+    const auto count = s.inserts.size();
+    for (auto i = st.strips; i < count; ++i) {
+        st.stripInput[i].reset();
+        st.insertGain[i] = {};
+        st.reverb[i] = st.delay[i] = {};
+    }
+    st.strips = count;
+
+    // Every strip that can send, then the two send buses, then the master.
+    const auto strip = [&](std::size_t i) {
         auto& bus = st.buses[i];
         const auto& ins = s.inserts[i];
         float* l = bus[0].data();
         float* r = bus[1].data();
+        const auto v = ins.at(st.position);
+        const auto value = [&v](StripParam p) { return v[static_cast<std::size_t>(p)]; };
+        st.stripInput[i].process(value(StripParam::Gain), value(StripParam::Drive), value(StripParam::Filter), l, r, n);
         boards_[i]->process(std::span(l, n), std::span(r, n));
         for (const auto& p : ins.plugins) {
             plugins::ProcessBlock block;
@@ -713,12 +773,21 @@ void StudioNode::mix(const engine::ProcessContext& ctx, std::span<float> left, s
             std::copy_n(scratchOut[0], n, l);
             std::copy_n(scratchOut[1], n, r);
         }
-        const Gain from = st.insertGain[i], to = ins.gain;
-        const float rev0 = st.reverb[i], del0 = st.delay[i];
+        const Gain from = st.insertGain[i], to = gainOf(value(StripParam::Volume), value(StripParam::Pan), ins.silent);
         st.insertGain[i] = to;
-        st.reverb[i] = ins.reverb;
-        st.delay[i] = ins.delay;
-        const bool sends = rev0 > 0.0f || del0 > 0.0f || ins.reverb > 0.0f || ins.delay > 0.0f;
+        const SendMatrix rev0 = st.reverb[i], del0 = st.delay[i];
+        SendMatrix rev1, del1;
+        if (ins.sends) {
+            rev1 = SendMatrix::of(value(StripParam::ReverbSend), value(StripParam::ReverbPan));
+            del1 = SendMatrix::of(value(StripParam::DelaySend), value(StripParam::DelayPan));
+        }
+        st.reverb[i] = rev1;
+        st.delay[i] = del1;
+        const bool toVerb = !rev0.silent() || !rev1.silent(), toEcho = !del0.silent() || !del1.silent();
+        const auto send = [&](const SendMatrix& a, const SendMatrix& b, auto& into, std::uint32_t k, float t) {
+            into[0][k] += l[k] * (a.ll + (b.ll - a.ll) * t) + r[k] * (a.lr + (b.lr - a.lr) * t);
+            into[1][k] += l[k] * (a.rl + (b.rl - a.rl) * t) + r[k] * (a.rr + (b.rr - a.rr) * t);
+        };
         auto& master = st.buses[0];
         auto& verb = st.buses[core::kReverbInsert];
         auto& echo = st.buses[core::kDelayInsert];
@@ -729,13 +798,10 @@ void StudioNode::mix(const engine::ProcessContext& ctx, std::span<float> left, s
             r[k] *= from.r + (to.r - from.r) * t;
             peakL = std::max(peakL, std::abs(l[k]));
             peakR = std::max(peakR, std::abs(r[k]));
-            if (sends) {
-                const float a = rev0 + (ins.reverb - rev0) * t, b = del0 + (ins.delay - del0) * t;
-                verb[0][k] += l[k] * a;
-                verb[1][k] += r[k] * a;
-                echo[0][k] += l[k] * b;
-                echo[1][k] += r[k] * b;
-            }
+            if (toVerb)
+                send(rev0, rev1, verb, k, t);
+            if (toEcho)
+                send(del0, del1, echo, k, t);
             if (i != 0) {
                 master[0][k] += l[k];
                 master[1][k] += r[k];
@@ -747,7 +813,13 @@ void StudioNode::mix(const engine::ProcessContext& ctx, std::span<float> left, s
         };
         hold(tPeaks_[i * 2], peakL);
         hold(tPeaks_[i * 2 + 1], peakR);
-    }
+    };
+    for (std::size_t i = 1; i < count; ++i)
+        if (i != core::kReverbInsert && i != core::kDelayInsert)
+            strip(i);
+    strip(core::kReverbInsert);
+    strip(core::kDelayInsert);
+    strip(0);
 
     auto& master = st.buses[0];
     for (std::uint32_t k = 0; k < n; ++k) {

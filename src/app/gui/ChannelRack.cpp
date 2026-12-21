@@ -1,5 +1,7 @@
 #include "ChannelRack.hpp"
 
+#include "PluginDialog.hpp"
+
 #include "Panel.hpp"
 #include "freestudio/studio/Templates.hpp"
 
@@ -305,7 +307,7 @@ void ChannelRack::paint(QPainter& p)
         p.setFont(t.digits(10.5));
         p.setPen(t.mute);
         p.drawText(ins, Qt::AlignCenter, c.insert == 0 ? QString("M") : QString::number(c.insert));
-        Param route{"Mixer insert", static_cast<double>(c.insert), 0, core::kInsertCount - 1, 1,
+        Param route{"Mixer insert", static_cast<double>(c.insert), 0, static_cast<double>(project.mixer.size()) - 1, 1,
                     [this, i, key](double v) { s_.editChannel(i, "Route channel", [v](core::Channel& x) { x.insert = static_cast<int>(std::lround(v)); }, key + "ins"); },
                     [this](double v) { return qs(s_.project().mixer[static_cast<std::size_t>(std::lround(v))].name); }, {}};
         route.step = 1;
@@ -343,6 +345,8 @@ void ChannelRack::rowMenu(int index, QPoint at)
         });
     };
     QMenu m(this);
+    if (!c.deviceUri.starts_with("freestudio:"))
+        m.addAction("Plugin controls…", this, [this, c] { showPluginControls(s_, c.id, qs(c.name), window()); });
     m.addAction("Rename…", this, [this, index, c] {
         bool ok = false;
         const auto name = QInputDialog::getText(this, "Rename channel", "Name", QLineEdit::Normal, qs(c.name), &ok).trimmed();

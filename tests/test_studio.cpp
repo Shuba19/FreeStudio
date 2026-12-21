@@ -25,6 +25,12 @@ void* operator new(std::size_t n)
         return p;
     throw std::bad_alloc{};
 }
+void* operator new(std::size_t n, const std::nothrow_t&) noexcept   // std::stable_sort uses this one
+{
+    if (g_trap)
+        ++g_allocs;
+    return std::malloc(n ? n : 1);
+}
 void operator delete(void* p) noexcept
 {
     if (g_trap && p)
@@ -32,6 +38,7 @@ void operator delete(void* p) noexcept
     std::free(p);
 }
 void operator delete(void* p, std::size_t) noexcept { operator delete(p); }
+void operator delete(void* p, const std::nothrow_t&) noexcept { operator delete(p); }
 
 namespace {
 
@@ -309,6 +316,163 @@ void liveInputGoesThroughAnInsert()
     CHECK(g_allocs == 0);
 }
 
+/// A strip fed by the live input: a steady sine, so levels can be read off directly.
+struct Strip {
+    StudioNode node;
+    SampleBank bank;
+    core::Project p = blankProject();
+    PlayOptions options;
+    float left = 0, right = 0;   ///< Peaks of the last quarter of a run.
+
+    Strip()
+    {
+        node.prepare(kRate, kBlock);
+        node.liveInsert.store(1);
+        p.mixer[1].volume = 0.8f;
+    }
+    void run(double hz, float amp = 0.1f, int blocks = 400)
+    {
+        node.syncRigs(p);
+        CHECK(node.publish(p, options, bank));
+        std::vector<float> in(kBlock), l(kBlock), r(kBlock);
+        left = right = 0;
+        for (int b = 0; b < blocks; ++b) {
+            for (std::size_t i = 0; i < in.size(); ++i)
+                in[i] = amp * static_cast<float>(std::sin(2 * M_PI * hz * static_cast<double>(phase++) / kRate));
+            std::fill(l.begin(), l.end(), 0.0f);
+            std::fill(r.begin(), r.end(), 0.0f);
+            engine::ProcessContext ctx{kRate, kBlock};
+            ctx.inputLeft = in;
+            g_trap = true;
+            node.process(ctx, l, r);
+            g_trap = false;
+            if (b >= blocks * 3 / 4)
+                for (std::size_t i = 0; i < in.size(); ++i) {
+                    left = std::max(left, std::abs(l[i]));
+                    right = std::max(right, std::abs(r[i]));
+                }
+        }
+        node.collectGarbage();
+    }
+    std::uint64_t phase = 0;
+};
+
+void stripPots()
+{
+    Strip s;
+    s.run(440);
+    const float plain = s.left;
+    CHECK(plain > 0.05f && std::abs(s.right / plain - 1) < 0.01f);
+    auto& m = s.p.mixer[1];
+    m.gain = 6.02f;
+    s.run(440);
+    CHECK(std::abs(s.left / plain - 2) < 0.05f);
+    m.gain = 0;
+    m.pan = 1;
+    s.run(440);
+    CHECK(s.left < plain * 0.01f && s.right > plain * 0.9f);
+    m.pan = 0;
+    m.filter = -0.7f;   // low-pass: highs go, lows stay
+    s.run(8000);
+    CHECK(s.left < plain * 0.3f);
+    s.run(80);
+    CHECK(s.left > plain * 0.6f);
+    m.filter = 0.7f;    // high-pass
+    s.run(8000);
+    CHECK(s.left > plain * 0.6f);
+    s.run(80);
+    CHECK(s.left < plain * 0.3f);
+    m.filter = 0;
+    m.drive = 1;        // saturation: loud parts gain less than quiet ones
+    s.run(440, 0.02f);
+    const float quiet = s.left / 0.02f;
+    s.run(440, 0.5f);
+    CHECK(s.left / 0.5f < quiet * 0.8f);
+}
+
+/// A panned send leans to its side of the bus while the strip itself stays in the middle.
+void sendsHaveTheirOwnPan()
+{
+    for (const bool delay : {false, true}) {
+        Strip s;
+        auto& m = s.p.mixer[1];
+        s.run(440);
+        const float dry = s.left;
+        (delay ? m.delaySend : m.reverbSend) = 1;
+        (delay ? m.delayPan : m.reverbPan) = 1;
+        s.p.mixer[1].volume = 0.8f;
+        s.run(440, 0.1f, 1500);
+        s.run(440, 0.0f, 120);    // input stops: only the tail is left
+        CHECK(s.right > dry * 0.02f);
+        CHECK(s.right > s.left * 1.5f);
+    }
+}
+
+void automationMovesTheStrip()
+{
+    Strip s;
+    s.p.tempoBpm = 120;
+    s.p.tracks.resize(1);
+    core::Clip clip;
+    clip.patternId = s.p.patterns[0].id;
+    clip.length = 4 * core::kBarTicks;
+    s.p.playlist = {clip};
+    s.p.mixer[1].automation = {{core::StripParam::Pan, true, {{0, -1.0f}, {2 * core::kBarTicks, 1.0f}}}};
+    s.options = {false, s.p.patterns[0].id};
+    s.run(440);
+    CHECK(std::abs(s.left - s.right) < 0.01f);   // pattern mode keeps the pots where they are
+    s.options.songMode = true;
+    s.run(440, 0.1f, 1);
+    s.node.play();
+    s.run(440, 0.1f, 100);    // the first quarter second
+    CHECK(s.left > s.right * 4);
+    s.run(440, 0.1f, 2200);   // past bar 3
+    CHECK(s.right > s.left * 20);
+}
+
+/// Audio tracks: fades, reverse, cuts, and a strip beyond the first twelve.
+void audioClipsPlayOnTheirTrack()
+{
+    namespace fs = std::filesystem;
+    const auto file = fs::temp_directory_path() / ("fs-test-" + core::newId() + ".wav");
+    std::vector<float> ramp(96000);   // two seconds, rising from 0 to 0.2
+    for (std::size_t i = 0; i < ramp.size(); ++i)
+        ramp[i] = 0.2f * static_cast<float>(i) / static_cast<float>(ramp.size());
+    io::writeWavStereoFloat(file.string(), ramp, ramp, 48000);
+
+    auto p = blankProject();
+    p.tempoBpm = 120;   // a bar is the whole file
+    const int track = p.addTrack(core::TrackKind::Audio, "Vox", 0);
+    core::Clip clip;
+    clip.sample = file.string();
+    clip.track = track;
+    clip.length = core::kBarTicks;
+    const auto play = [&](const auto& change) {
+        auto q = p;
+        q.playlist = {clip};
+        change(q);
+        Rig t;
+        CHECK(t.node.publish(q, {true, {}, false}, t.bank));
+        t.node.play();
+        t.run(96000);
+        return t.l;
+    };
+    const auto plain = play([](auto&) {});
+    CHECK(plain[72000] > plain[24000] * 2.5f && plain[24000] > 0.02f);
+    const auto back = play([](auto& q) { q.playlist[0].reversed = true; });
+    CHECK(std::abs(back[24000] - plain[72000]) < 0.003f && std::abs(back[72000] - plain[24000]) < 0.003f);
+    const auto faded = play([](auto& q) { q.playlist[0].fadeOut = core::kBarTicks / 2; });
+    CHECK(std::abs(faded[40000] - plain[40000]) < 0.002f);
+    CHECK(std::abs(faded[72000] / plain[72000] - 0.707f) < 0.03f && std::abs(faded[95000]) < plain[95000] * 0.1f);
+    const auto cut = play([](auto& q) { CHECK(q.slice(0, core::kBarTicks / 2)); });
+    CHECK(std::abs(cut[60000] - plain[60000]) < 0.002f && std::abs(cut[30000] - plain[30000]) < 0.002f);
+    const auto muted = play([&](auto& q) { q.mixer[static_cast<std::size_t>(q.tracks[static_cast<std::size_t>(track)].insert)].muted = true; });
+    CHECK(std::abs(muted[72000]) < 1e-4f);
+    const auto elsewhere = play([](auto& q) { q.mixer[3].solo = true; });
+    CHECK(std::abs(elsewhere[72000]) < 1e-4f);
+    fs::remove(file);
+}
+
 void deckFollowsTheHand()
 {
     Deck d;
@@ -346,6 +510,29 @@ void projectRoundTrip()
         CHECK(projectToJson(*q) == projectToJson(p));
         CHECK(q->patterns[2].lanes[0].notes == p.patterns[2].lanes[0].notes || q->patterns[2].lanes[0].notes.size() == 8);
     }
+    auto tracked = blankProject();
+    tracked.addMidiClip(tracked.addTrack(core::TrackKind::Midi, "Keys", 0x123456), 0, core::kBarTicks);
+    core::Clip sound;
+    sound.sample = "builtin:riser";
+    sound.track = tracked.addTrack(core::TrackKind::Audio, "Vox", 0x654321);
+    sound.length = 900;
+    sound.fadeIn = 100;
+    sound.fadeOut = 200;
+    sound.reversed = true;
+    tracked.playlist.push_back(sound);
+    for (auto& m : tracked.mixer)
+        m.rig.clear();   // a rig comes back with other whitespace
+    auto& strip = tracked.mixer.back();
+    strip.gain = -3;
+    strip.drive = 0.5f;
+    strip.filter = -0.25f;
+    strip.reverbPan = 1;
+    strip.delayPan = -1;
+    strip.automation = {{core::StripParam::DelayPan, false, {{0, 0.5f}, {960, -0.5f}}}};
+    const auto same = projectFromJson(projectToJson(tracked), &error);
+    CHECK(same && same->tracks == tracked.tracks);
+    CHECK(same && same->playlist == tracked.playlist);
+    CHECK(same && same->mixer == tracked.mixer);
     CHECK(!projectFromJson("{\"format\":\"other\"}"));
     CHECK(!projectFromJson("{"));
     CHECK(!projectFromJson("{\"format\":\"freestudio-project\",\"version\":99}"));
@@ -412,6 +599,10 @@ int main()
     padsAndKeyboardPlay();
     editingWhilePlayingIsSafe();
     liveInputGoesThroughAnInsert();
+    stripPots();
+    sendsHaveTheirOwnPan();
+    automationMovesTheStrip();
+    audioClipsPlayOnTheirTrack();
     deckFollowsTheHand();
     projectRoundTrip();
     demoRenders();
