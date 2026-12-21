@@ -1,0 +1,29 @@
+{
+  "format": "freestudio-theme",
+  "formatVersion": 1,
+  "id": "default",
+  "name": "Studio Night",
+  "font": "Inter",
+  "monoFont": "JetBrains Mono",
+  "fontSize": 12,
+  "radius": 10,
+  "colors": {
+    "bg0": "#0b0d12",
+    "bg1": "#12151d",
+    "bg2": "#181c27",
+    "bg3": "#1f2432",
+    "line": "#272d3e",
+    "line2": "#323a50",
+    "text": "#e7eaf3",
+    "mute": "#8b93a9",
+    "dim": "#6c7590",
+    "accent": "#3ee6b8",
+    "accent2": "#ff5fa2",
+    "gold": "#ffc861",
+    "step": "#232a3a",
+    "stepLine": "#2c3447",
+    "lcd": "#07090d",
+    "keyWhite": "#d9dde6",
+    "keyBlack": "#161a24"
+  }
+}

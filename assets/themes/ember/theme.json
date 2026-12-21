@@ -1,0 +1,25 @@
+{
+  "format": "freestudio-theme",
+  "formatVersion": 1,
+  "id": "ember",
+  "name": "Ember",
+  "base": "default",
+  "radius": 6,
+  "colors": {
+    "bg0": "#0f0c0b",
+    "bg1": "#191412",
+    "bg2": "#211a17",
+    "bg3": "#2c231f",
+    "line": "#382d28",
+    "line2": "#4a3b34",
+    "text": "#f5ece6",
+    "mute": "#b09d92",
+    "dim": "#8a786e",
+    "accent": "#ff9a4d",
+    "accent2": "#ff5d5d",
+    "gold": "#ffd479",
+    "step": "#30261f",
+    "stepLine": "#3f322a",
+    "lcd": "#0a0706"
+  }
+}
