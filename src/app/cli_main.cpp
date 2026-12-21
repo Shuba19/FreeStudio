@@ -2,6 +2,7 @@
 #include "beatloom/engine/AudioGraph.hpp"
 #include "beatloom/io/AudioBackend.hpp"
 #include "beatloom/io/WavWriter.hpp"
+#include "plugins_cli.hpp"
 
 #include <chrono>
 #include <cstdio>
@@ -14,7 +15,8 @@ using namespace beatloom;
 static void usage()
 {
     std::puts("usage: beatloom-cli render <out.wav> [seconds]\n"
-              "       beatloom-cli play [seconds]        (needs JACK or PipeWire-JACK)");
+              "       beatloom-cli play [seconds]        (needs JACK or PipeWire-JACK)\n"
+              "       beatloom-cli plugins ...           (scan, list and try plugins; run without args for help)");
 }
 
 int main(int argc, char** argv)
@@ -24,6 +26,8 @@ int main(int argc, char** argv)
         return 1;
     }
     const std::string cmd = argv[1];
+    if (cmd == "plugins")
+        return runPluginsCommand(argc - 2, argv + 2);
 
     engine::AudioGraph graph;
     graph.addNode(std::make_unique<engine::SineNode>(440.0));       // A4

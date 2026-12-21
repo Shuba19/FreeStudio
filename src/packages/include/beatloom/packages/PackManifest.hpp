@@ -10,7 +10,7 @@ namespace beatloom::packages {
 enum class PackType { Preset, EffectChain, Instrument, Kit, Template, ScriptDevice };
 
 struct PluginRequirement {
-    std::string format;   // "lv2" or "clap"
+    std::string format;   // "lv2", "clap" or "vst3"
     std::string id;       // LV2 URI or CLAP id
     bool optional = false;
 };
