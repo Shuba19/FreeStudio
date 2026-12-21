@@ -1,0 +1,72 @@
+{
+  "format": "beatloom-faceplate",
+  "formatVersion": 1,
+  "device": "rig.amp.obsidian-ht",
+  "width": 760,
+  "height": 330,
+  "controls": [
+    {
+      "param": "gain",
+      "kind": "knob",
+      "x": 100,
+      "y": 260,
+      "radius": 20,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "bass",
+      "kind": "knob",
+      "x": 193,
+      "y": 260,
+      "radius": 20,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "middle",
+      "kind": "knob",
+      "x": 287,
+      "y": 260,
+      "radius": 20,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "treble",
+      "kind": "knob",
+      "x": 380,
+      "y": 260,
+      "radius": 20,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "presence",
+      "kind": "knob",
+      "x": 473,
+      "y": 260,
+      "radius": 20,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "master",
+      "kind": "knob",
+      "x": 567,
+      "y": 260,
+      "radius": 20,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "character",
+      "kind": "knob",
+      "x": 660,
+      "y": 260,
+      "radius": 20,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    }
+  ]
+}

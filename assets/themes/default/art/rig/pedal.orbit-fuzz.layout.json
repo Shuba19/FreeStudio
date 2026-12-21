@@ -1,0 +1,55 @@
+{
+  "format": "beatloom-faceplate",
+  "formatVersion": 1,
+  "device": "rig.pedal.orbit-fuzz",
+  "width": 300,
+  "height": 480,
+  "controls": [
+    {
+      "param": "fuzz",
+      "kind": "knob",
+      "x": 100,
+      "y": 70,
+      "radius": 24,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "bias",
+      "kind": "knob",
+      "x": 200,
+      "y": 70,
+      "radius": 24,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "tone",
+      "kind": "knob",
+      "x": 100,
+      "y": 160,
+      "radius": 24,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "volume",
+      "kind": "knob",
+      "x": 200,
+      "y": 160,
+      "radius": 24,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    }
+  ],
+  "led": {
+    "x": 150,
+    "y": 380,
+    "radius": 6
+  },
+  "footswitch": {
+    "x": 150,
+    "y": 425,
+    "radius": 24
+  }
+}

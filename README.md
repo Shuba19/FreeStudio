@@ -21,6 +21,19 @@ ctest --test-dir build --output-on-failure
 ./build/src/app/beatloom                         # placeholder Qt window
 ```
 
+## Guitar rig (pedalboard and amp heads)
+
+```sh
+./build/src/app/beatloom-cli rig-list                                # 11 pedals, 5 amp heads, 2 cabinets, factory presets
+./build/src/app/beatloom-cli rig-demo metal.wav modern-metal         # built-in demo riff through a factory rig
+./build/src/app/beatloom-cli rig-demo clean.wav glass-clean 9.6 clean
+./build/src/app/beatloom-cli rig my-di.wav out.wav desert-crunch     # your own DI recording (16/24/32-bit or float WAV)
+./build/src/app/beatloom-cli rig-save desert-crunch my-rig.json      # write a preset to edit by hand, then pass the .json path
+```
+
+Device artwork lives in `assets/themes/default/art/rig/` as one SVG plus a `.layout.json` per device.
+The current images are placeholders made by `tools/gen_rig_art.py`; replace any SVG to give a device real art.
+
 ## Layout
 
 | Path | Module | Notes |
@@ -29,6 +42,7 @@ ctest --test-dir build --output-on-failure
 | `src/engine` | Real-time engine | Lock-free SPSC queue, audio graph, built-in nodes. No locks or allocation in `process()`. |
 | `src/packages` | `.blpack` packs | Manifest model and validation (IDs, versions, zip-slip, blocked executables). |
 | `src/io` | Audio I/O | `AudioBackend` interface, offline renderer, JACK backend, WAV writer. |
+| `src/rig` | Guitar rig | Pedals, amp heads and cabinets chained in series on a pedalboard. Real-time safe, same rules as the engine. |
 | `src/app` | Apps | `beatloom-cli` and the Qt GUI. |
 | `tests` | Unit tests | Plain CTest executables; move to Catch2 as they grow. |
 

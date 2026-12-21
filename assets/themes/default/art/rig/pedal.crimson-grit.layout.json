@@ -1,0 +1,46 @@
+{
+  "format": "beatloom-faceplate",
+  "formatVersion": 1,
+  "device": "rig.pedal.crimson-grit",
+  "width": 300,
+  "height": 480,
+  "controls": [
+    {
+      "param": "distortion",
+      "kind": "knob",
+      "x": 75,
+      "y": 70,
+      "radius": 24,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "filter",
+      "kind": "knob",
+      "x": 150,
+      "y": 70,
+      "radius": 24,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "volume",
+      "kind": "knob",
+      "x": 225,
+      "y": 70,
+      "radius": 24,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    }
+  ],
+  "led": {
+    "x": 150,
+    "y": 380,
+    "radius": 6
+  },
+  "footswitch": {
+    "x": 150,
+    "y": 425,
+    "radius": 24
+  }
+}

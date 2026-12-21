@@ -1,0 +1,63 @@
+{
+  "format": "beatloom-faceplate",
+  "formatVersion": 1,
+  "device": "rig.amp.iron-forge",
+  "width": 760,
+  "height": 330,
+  "controls": [
+    {
+      "param": "gain",
+      "kind": "knob",
+      "x": 100,
+      "y": 260,
+      "radius": 20,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "bass",
+      "kind": "knob",
+      "x": 212,
+      "y": 260,
+      "radius": 20,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "middle",
+      "kind": "knob",
+      "x": 324,
+      "y": 260,
+      "radius": 20,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "treble",
+      "kind": "knob",
+      "x": 436,
+      "y": 260,
+      "radius": 20,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "presence",
+      "kind": "knob",
+      "x": 548,
+      "y": 260,
+      "radius": 20,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "master",
+      "kind": "knob",
+      "x": 660,
+      "y": 260,
+      "radius": 20,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    }
+  ]
+}

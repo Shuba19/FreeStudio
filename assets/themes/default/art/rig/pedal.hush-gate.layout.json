@@ -1,0 +1,37 @@
+{
+  "format": "beatloom-faceplate",
+  "formatVersion": 1,
+  "device": "rig.pedal.hush-gate",
+  "width": 300,
+  "height": 480,
+  "controls": [
+    {
+      "param": "threshold",
+      "kind": "knob",
+      "x": 100,
+      "y": 70,
+      "radius": 24,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "release",
+      "kind": "knob",
+      "x": 200,
+      "y": 70,
+      "radius": 24,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    }
+  ],
+  "led": {
+    "x": 150,
+    "y": 380,
+    "radius": 6
+  },
+  "footswitch": {
+    "x": 150,
+    "y": 425,
+    "radius": 24
+  }
+}
