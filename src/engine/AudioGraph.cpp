@@ -45,6 +45,12 @@ void AudioGraph::drainCommands() noexcept
 
 void AudioGraph::process(std::span<float> left, std::span<float> right) noexcept
 {
+    process(left, right, {}, {});
+}
+
+void AudioGraph::process(std::span<float> left, std::span<float> right,
+                         std::span<const float> inLeft, std::span<const float> inRight) noexcept
+{
     drainCommands();
 
     const auto frames = static_cast<std::uint32_t>(std::min(left.size(), right.size()));
@@ -53,7 +59,11 @@ void AudioGraph::process(std::span<float> left, std::span<float> right) noexcept
     if (!playing_)
         return;
 
-    const ProcessContext ctx{sampleRate_, frames};
+    ProcessContext ctx{sampleRate_, frames};
+    if (inLeft.size() >= frames && inRight.size() >= frames) {
+        ctx.inputLeft = inLeft.first(frames);
+        ctx.inputRight = inRight.first(frames);
+    }
     for (auto& n : nodes_)
         n->process(ctx, left, right);
 

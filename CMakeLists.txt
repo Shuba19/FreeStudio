@@ -7,7 +7,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(BEATLOOM_BUILD_TESTS "Build unit tests" ON)
+option(BEATLOOM_WITH_PIPEWIRE "Build the native PipeWire backend if libpipewire is found" ON)
 option(BEATLOOM_WITH_JACK  "Build the JACK audio backend if JACK is found" ON)
+option(BEATLOOM_WITH_ALSA  "Build the direct ALSA backend if alsa-lib is found" ON)
 option(BEATLOOM_WITH_QT    "Build the Qt 6 GUI if Qt 6 is found" ON)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
