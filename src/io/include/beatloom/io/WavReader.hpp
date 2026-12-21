@@ -7,12 +7,12 @@
 namespace beatloom::io {
 
 struct WavData {
-    std::vector<float> left, right; ///< mono files fill both
     int sampleRate = 0;
+    std::vector<float> left, right; // mono files are copied to both sides
 };
 
-/// Reads 16/24/32-bit PCM and 32-bit float WAV, mono or stereo (extra channels dropped).
-/// Minimal on purpose: libsndfile replaces this in milestone 4.
-std::optional<WavData> readWav(const std::string& path);
+/// Reads 16/24/32-bit PCM or 32-bit float WAV, mono or stereo (extra channels are dropped).
+/// A small stand-in until libsndfile lands in milestone 4.
+std::optional<WavData> readWav(const std::string& path, std::string* error = nullptr);
 
 } // namespace beatloom::io

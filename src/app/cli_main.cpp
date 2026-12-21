@@ -6,6 +6,7 @@
 #include "beatloom/io/LatencyProbe.hpp"
 #include "beatloom/io/WavWriter.hpp"
 #include "midi_cli.hpp"
+#include "rig_cli.hpp"
 #include "vinyl_cli.hpp"
 
 #include <chrono>
@@ -40,6 +41,7 @@ static void usage()
         "  --save             save these options as the new settings");
     vinylUsage();
     midiUsage();
+    rigUsage();
 }
 
 struct Options {
@@ -218,6 +220,8 @@ int main(int argc, char** argv)
     if (const int rc = vinylCommand(cmd, argc, argv); rc >= 0)
         return rc;
     if (const int rc = midiCliCommand(cmd, argc, argv); rc >= 0)
+        return rc;
+    if (const int rc = rigCommand(cmd, argc, argv); rc >= 0)
         return rc;
 
     if (cmd == "render" && argc >= 3) {

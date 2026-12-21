@@ -1,0 +1,36 @@
+{
+  "format": "beatloom-faceplate",
+  "formatVersion": 1,
+  "device": "rig.pedal.clean-lift",
+  "width": 300,
+  "height": 480,
+  "controls": [
+    {
+      "param": "boost",
+      "kind": "knob",
+      "x": 100,
+      "y": 70,
+      "radius": 24,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "bright",
+      "kind": "toggle",
+      "x": 200,
+      "y": 70,
+      "w": 16,
+      "h": 30
+    }
+  ],
+  "led": {
+    "x": 150,
+    "y": 380,
+    "radius": 6
+  },
+  "footswitch": {
+    "x": 150,
+    "y": 425,
+    "radius": 24
+  }
+}

@@ -53,6 +53,18 @@ beatloom-cli settings                                  # show ~/.config/beatloom
 Channels are 1-based on the command line and in the settings file, as printed on the interface.
 For real-time priority add yourself to the `audio` group (or install rtkit); the CLI says whether it got it.
 
+## Guitar rig (pedalboard and amp heads)
+
+```sh
+./build/src/app/beatloom-cli rig-list                                # 11 pedals, 5 amp heads, 2 cabinets, factory presets
+./build/src/app/beatloom-cli rig-demo metal.wav modern-metal         # built-in demo riff through a factory rig
+./build/src/app/beatloom-cli rig-demo clean.wav glass-clean 9.6 clean
+./build/src/app/beatloom-cli rig my-di.wav out.wav desert-crunch     # your own DI recording (16/24/32-bit or float WAV)
+./build/src/app/beatloom-cli rig-save desert-crunch my-rig.json      # write a preset to edit by hand, then pass the .json path
+```
+
+Device artwork lives in `assets/themes/default/art/rig/` as one SVG plus a `.layout.json` per device.
+The current images are placeholders made by `tools/gen_rig_art.py`; replace any SVG to give a device real art.
 
 ## Layout
 
@@ -65,6 +77,7 @@ For real-time priority add yourself to the `audio` group (or install rtkit); the
 | `src/vinyl` | Turntable vinyl control | Timecode formats, decoder, scratch deck. See `docs/turntable-vinyl-control.md`. |
 | `src/midi` | Controllers | MIDI parsing, controller profiles, MIDI learn, pad mode (banks, note repeat, 16 levels, choke), ALSA device detection. |
 | `profiles/controllers` | Profiles | One JSON file per controller model. Values marked as unchecked need a hardware owner to confirm. |
+| `src/rig` | Guitar rig | Pedals, amp heads and cabinets chained in series on a pedalboard. Real-time safe, same rules as the engine. |
 | `src/app` | Apps | `beatloom-cli` and the Qt GUI. |
 | `tests` | Unit tests | Plain CTest executables; move to Catch2 as they grow. |
 

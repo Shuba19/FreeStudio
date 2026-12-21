@@ -22,6 +22,7 @@ add_subdirectory(src/midi)
 add_subdirectory(src/packages)
 add_subdirectory(src/io)
 add_subdirectory(src/vinyl)
+add_subdirectory(src/rig)
 add_subdirectory(src/app)
 
 if(BEATLOOM_BUILD_TESTS)

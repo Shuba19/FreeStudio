@@ -1,0 +1,46 @@
+{
+  "format": "beatloom-faceplate",
+  "formatVersion": 1,
+  "device": "rig.pedal.verdant-drive",
+  "width": 300,
+  "height": 480,
+  "controls": [
+    {
+      "param": "drive",
+      "kind": "knob",
+      "x": 75,
+      "y": 70,
+      "radius": 24,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "tone",
+      "kind": "knob",
+      "x": 150,
+      "y": 70,
+      "radius": 24,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "level",
+      "kind": "knob",
+      "x": 225,
+      "y": 70,
+      "radius": 24,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    }
+  ],
+  "led": {
+    "x": 150,
+    "y": 380,
+    "radius": 6
+  },
+  "footswitch": {
+    "x": 150,
+    "y": 425,
+    "radius": 24
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "format": "beatloom-faceplate",
+  "formatVersion": 1,
+  "device": "rig.cab.open-112",
+  "width": 480,
+  "height": 480,
+  "controls": [
+    {
+      "param": "mic",
+      "kind": "knob",
+      "x": 120,
+      "y": 420,
+      "radius": 18,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "thump",
+      "kind": "knob",
+      "x": 240,
+      "y": 420,
+      "radius": 18,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    },
+    {
+      "param": "level",
+      "kind": "knob",
+      "x": 360,
+      "y": 420,
+      "radius": 18,
+      "minAngle": -135.0,
+      "maxAngle": 135.0
+    }
+  ]
+}
