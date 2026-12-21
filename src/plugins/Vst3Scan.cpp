@@ -1,5 +1,5 @@
 // VST3 discovery from moduleinfo.json, without loading plugin code.
-// Hosting VST3 (audio processing) is the next step; see the design doc.
+// Hosting itself is in Vst3Host.cpp; bundles without moduleinfo.json are scanned by loading them.
 #include "freestudio/plugins/Vst3Scan.hpp"
 
 #include "MiniJson.hpp"

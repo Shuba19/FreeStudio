@@ -43,6 +43,25 @@ int main()
         CHECK(!deserialize("garbage"));
     }
 
+    // Windows plugins bridged by yabridge: tagged, searchable, round-trip through the cache.
+    {
+        auto p = make(PluginFormat::Vst3, "0123456789ABCDEF0123456789ABCDEF", "Serum", PluginKind::Instrument,
+                      "/home/u/.vst3/yabridge/Serum.vst3");
+        CHECK(isYabridgePath(p.path));
+        CHECK(!isYabridgePath("/usr/lib/vst3/Kars.vst3"));
+        p.bridge = "yabridge";
+        auto back = deserialize(serialize(p));
+        CHECK(back && back->bridge == "yabridge");
+        // A cache line written before the bridge field existed still loads.
+        auto old = serialize(make(PluginFormat::Clap, "a.b", "Old", PluginKind::Effect, "/x.clap"));
+        old = old.substr(0, old.rfind('\t'));
+        auto oldBack = deserialize(old);
+        CHECK(oldBack && oldBack->bridge.empty());
+        PluginRegistry r;
+        r.replaceForPath(PluginFormat::Vst3, p.path, {p}, 1);
+        CHECK(r.search(BrowserQuery{"windows", {}, {}, false, false}).size() == 1);
+    }
+
     PluginRegistry reg;
     reg.replaceForPath(PluginFormat::Clap, "/p/synths.clap",
                        {make(PluginFormat::Clap, "com.x.bass", "Bass Monster", PluginKind::Instrument, "/p/synths.clap"),

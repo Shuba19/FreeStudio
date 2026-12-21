@@ -1,6 +1,7 @@
 // `freestudio-cli plugins ...`: plugin management from the terminal, and a smoke test for the
 // sandbox until the Qt plugin browser exists.
 #include "plugins_cli.hpp"
+#include "plugins_live.hpp"
 
 #include "freestudio/engine/AudioGraph.hpp"
 #include "freestudio/io/AudioBackend.hpp"
@@ -27,7 +28,10 @@ void usage()
               "       freestudio-cli plugins failures\n"
               "       freestudio-cli plugins favorite|unfavorite|block|unblock <format:id>\n"
               "       freestudio-cli plugins params <format:id>\n"
-              "       freestudio-cli plugins render-fx <format:id> <out.wav> [seconds] [paramId=value ...]");
+              "       freestudio-cli plugins render-fx <format:id> <out.wav> [seconds] [paramId=value ...]\n"
+              "       freestudio-cli plugins render-inst <instrument format:id> <out.wav> [<effect format:id> ...]\n"
+              "       freestudio-cli plugins play <format:id> [<effect format:id> ...] [seconds] [options]  (live; `plugins play` for help)\n"
+              "       freestudio-cli plugins doctor     (Windows plugins from FL Studio: Wine and yabridge check)");
 }
 
 struct Store {
@@ -73,8 +77,9 @@ int cmdList(int argc, char** argv)
     }
     const auto list = s.reg.search(q);
     for (const auto* p : list)
-        std::printf("%s %-40s %-24s %-11s %s\n", s.reg.isFavorite(p->key()) ? "*" : " ", p->name.c_str(),
-                    p->vendor.c_str(), std::string(toString(p->kind)).c_str(), p->key().c_str());
+        std::printf("%s %-40s %-24s %-11s %s%s\n", s.reg.isFavorite(p->key()) ? "*" : " ", p->name.c_str(),
+                    p->vendor.c_str(), std::string(toString(p->kind)).c_str(), p->key().c_str(),
+                    p->bridge.empty() ? "" : "  [Windows, yabridge]");
     std::printf("%zu plugins\n", list.size());
     return 0;
 }
@@ -178,6 +183,12 @@ int runPluginsCommand(int argc, char** argv)
         return cmdPref(sub, argv[1]);
     if (sub == "params" && argc == 2)
         return cmdParams(argv[1]);
+    if (sub == "play")
+        return pluginsPlay(argc - 1, argv + 1);
+    if (sub == "render-inst")
+        return pluginsRenderInst(argc - 1, argv + 1);
+    if (sub == "doctor")
+        return pluginsDoctor();
     if (sub == "render-fx")
         return cmdRenderFx(argc - 1, argv + 1);
     usage();

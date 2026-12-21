@@ -112,11 +112,19 @@ bool handle(HostState& hs, int fd, const std::string& line)
         if (!format)
             return err("unknown format"), true;
         std::string error;
-        std::lock_guard lock(hs.pluginMutex);
-        hs.active = false;
-        hs.plugin.reset();
-        hs.plugin = loadPlugin(*format, f[2], f[3], error);
-        if (!hs.plugin)
+        bool ok = false;
+        {
+            std::lock_guard lock(hs.pluginMutex);
+            hs.active = false;
+            hs.plugin.reset();
+            hs.plugin = loadPlugin(*format, f[2], f[3], error);
+            ok = hs.plugin != nullptr;
+        }
+        // Reply only after the lock is released (here and below): the DAW may send the next
+        // audio block the moment it reads "ok", and the audio loop skips blocks while the main
+        // thread holds the plugin. Replying under the lock made the first block after
+        // load/activate/restore come back silent now and then.
+        if (!ok)
             return err(error), true;
         reply(fd, "ok\t" + serialize(hs.plugin->info()));
         return true;
@@ -126,11 +134,15 @@ bool handle(HostState& hs, int fd, const std::string& line)
 
     if (cmd == "activate" && f.size() >= 3) {
         std::string error;
-        std::lock_guard lock(hs.pluginMutex);
-        hs.active = false;
-        if (!hs.plugin->activate(std::stod(f[1]), static_cast<std::uint32_t>(std::stoul(f[2])), error))
+        bool ok = false;
+        {
+            std::lock_guard lock(hs.pluginMutex);
+            hs.active = false;
+            ok = hs.plugin->activate(std::stod(f[1]), static_cast<std::uint32_t>(std::stoul(f[2])), error);
+            hs.active = ok;
+        }
+        if (!ok)
             return err(error), true;
-        hs.active = true;
         reply(fd, "ok");
     } else if (cmd == "params") {
         const auto params = hs.plugin->parameters();
@@ -151,8 +163,12 @@ bool handle(HostState& hs, int fd, const std::string& line)
         reply(fd, "ok\t" + sandbox::hexEncode(*blob));
     } else if (cmd == "restore" && f.size() >= 2) {
         auto blob = sandbox::hexDecode(f[1]);
-        std::lock_guard lock(hs.pluginMutex);
-        if (!blob || !hs.plugin->loadState(*blob))
+        bool ok = false;
+        {
+            std::lock_guard lock(hs.pluginMutex);
+            ok = blob && hs.plugin->loadState(*blob);
+        }
+        if (!ok)
             return err("plugin rejected the state"), true;
         reply(fd, "ok");
     } else {

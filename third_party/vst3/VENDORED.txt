@@ -1,0 +1,1 @@
+VST 3 pluginterfaces (MIT, VST SDK 3.8.1), vendored from https://github.com/steinbergmedia/vst3_pluginterfaces at 4f547e8. Only the interface headers and the few .cpp files that define core IIDs are used.
