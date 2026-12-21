@@ -1,5 +1,5 @@
 # Command-line tool: renders a test tone, or plays it through JACK/PipeWire.
-add_executable(beatloom-cli cli_main.cpp)
+add_executable(beatloom-cli cli_main.cpp vinyl_cli.cpp)
 target_link_libraries(beatloom-cli PRIVATE beatloom::core beatloom::engine beatloom::io beatloom::packages beatloom::vinyl)
 
 # Qt 6 GUI (optional until milestone 1).

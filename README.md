@@ -9,18 +9,43 @@ The design document describes where it goes next.
 ## Build
 
 ```sh
-# Ubuntu/Debian. JACK and Qt are optional; without them you get the CLI and tests only.
-sudo apt install cmake ninja-build g++ libjack-jackd2-dev qt6-base-dev
+# Ubuntu/Debian. Every audio driver and Qt are optional; without them you get the
+# dummy/offline backends, the CLI and tests only.
+sudo apt install cmake ninja-build g++ libpipewire-0.3-dev libjack-jackd2-dev libasound2-dev qt6-base-dev
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ctest --test-dir build --output-on-failure
 
 ./build/src/app/beatloom-cli render tone.wav 2   # offline render to WAV
-./build/src/app/beatloom-cli play 2              # live, through JACK or PipeWire-JACK
+./build/src/app/beatloom-cli devices             # sound cards per driver
+./build/src/app/beatloom-cli play 2              # live, Auto picks PipeWire > JACK > ALSA
 ./build/src/app/beatloom                         # placeholder Qt window
 ./build/src/app/beatloom-cli scratch loop.wav serato_2a   # scratch a sample with a timecode record
 ```
+
+## Audio cards and drivers
+
+Beatloom talks to sound cards through four backends behind one `AudioBackend` interface:
+
+| Backend | When to use it |
+| --- | --- |
+| `pipewire` | Default on current distros. Shares the card with other apps. `--exclusive` forces our buffer and rate on the graph. |
+| `jack` | jackd, or PipeWire's JACK layer. The server owns rate and buffer. |
+| `alsa` | Straight to the hardware (`hw:CARD=...`), no server. Lowest latency; takes the card exclusively. |
+| `dummy` | No card: a silent clock so the app still runs. Also used while a lost card is unplugged. |
+
+```sh
+beatloom-cli devices                                   # list devices, channels, rates, buffers
+beatloom-cli play 5 --backend alsa --device hw:CARD=USB,DEV=0 --rate 48000 --buffer 64 --out 3,4
+beatloom-cli watch 60 --backend pipewire               # play and report hotplug, loss and reconnect
+beatloom-cli latency --in 1 --save                     # loopback cable: measure the real round trip
+beatloom-cli settings                                  # show ~/.config/beatloom/audio.conf
+```
+
+Channels are 1-based on the command line and in the settings file, as printed on the interface.
+For real-time priority add yourself to the `audio` group (or install rtkit); the CLI says whether it got it.
+
 
 ## Layout
 
@@ -29,7 +54,7 @@ ctest --test-dir build --output-on-failure
 | `src/core` | Project model | Ticks at 960 PPQ, channels, patterns, playlist. No Qt, no audio. |
 | `src/engine` | Real-time engine | Lock-free SPSC queue, audio graph, built-in nodes. No locks or allocation in `process()`. |
 | `src/packages` | `.blpack` packs | Manifest model and validation (IDs, versions, zip-slip, blocked executables). |
-| `src/io` | Audio I/O | `AudioBackend` interface, offline renderer, JACK backend, WAV writer. |
+| `src/io` | Audio I/O | `AudioBackend` interface; PipeWire, JACK, ALSA, dummy and offline backends; device manager (fallback, hotplug, reconnect); settings file; latency probe; WAV writer. |
 | `src/vinyl` | Turntable vinyl control | Timecode formats, decoder, scratch deck. See `docs/turntable-vinyl-control.md`. |
 | `src/app` | Apps | `beatloom-cli` and the Qt GUI. |
 | `tests` | Unit tests | Plain CTest executables; move to Catch2 as they grow. |

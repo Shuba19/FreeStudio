@@ -10,3 +10,6 @@ beatloom_test(test_project)
 beatloom_test(test_engine)
 beatloom_test(test_packages)
 beatloom_test(test_vinyl)
+beatloom_test(test_audio_io)
+# White-box access to the io module's private helpers (sample formats, FIFO).
+target_include_directories(test_audio_io PRIVATE ${PROJECT_SOURCE_DIR}/src/io)
