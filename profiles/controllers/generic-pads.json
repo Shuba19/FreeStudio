@@ -1,0 +1,12 @@
+{
+  "format": "beatloom-controller",
+  "formatVersion": 1,
+  "id": "org.beatloom.generic-pads",
+  "name": "Generic pad controller (GM drum notes 36-51)",
+  "match": {"portName": []},
+  "pads": {
+    "channel": "any",
+    "banks": [[36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51]]
+  },
+  "controls": []
+}
