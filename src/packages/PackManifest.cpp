@@ -109,7 +109,7 @@ std::vector<ValidationError> validate(const PackManifest& m)
             errors.push_back({"files", "missing sha256 for: " + f.path});
     }
     for (const auto& p : m.plugins) {
-        if (p.format != "lv2" && p.format != "clap")
+        if (p.format != "lv2" && p.format != "clap" && p.format != "vst3")
             errors.push_back({"requires.plugins", "unknown plugin format: " + p.format});
     }
     return errors;

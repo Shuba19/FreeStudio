@@ -11,6 +11,7 @@ option(BEATLOOM_WITH_PIPEWIRE "Build the native PipeWire backend if libpipewire 
 option(BEATLOOM_WITH_JACK  "Build the JACK audio backend if JACK is found" ON)
 option(BEATLOOM_WITH_ALSA  "Build the ALSA audio and MIDI backends if alsa-lib is found" ON)
 option(BEATLOOM_WITH_QT    "Build the Qt 6 GUI if Qt 6 is found" ON)
+option(BEATLOOM_WITH_LV2   "Host LV2 plugins if lilv is found" ON)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   add_compile_options(-Wall -Wextra -Wpedantic -Wconversion -Wno-sign-conversion)
@@ -23,6 +24,7 @@ add_subdirectory(src/packages)
 add_subdirectory(src/io)
 add_subdirectory(src/vinyl)
 add_subdirectory(src/rig)
+add_subdirectory(src/plugins)
 add_subdirectory(src/app)
 
 if(BEATLOOM_BUILD_TESTS)

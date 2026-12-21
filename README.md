@@ -11,7 +11,9 @@ The design document describes where it goes next.
 ```sh
 # Ubuntu/Debian. Every audio driver and Qt are optional; without them you get the
 # dummy/offline backends, the CLI and tests only.
-sudo apt install cmake ninja-build g++ libpipewire-0.3-dev libjack-jackd2-dev libasound2-dev qt6-base-dev
+sudo apt install cmake ninja-build g++ libpipewire-0.3-dev libjack-jackd2-dev libasound2-dev qt6-base-dev liblilv-dev lv2-dev
+# Optional: real LV2 plugins for the plugin tests and for trying things out.
+sudo apt install swh-lv2
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
@@ -29,6 +31,12 @@ ctest --test-dir build --output-on-failure
 ./build/src/app/beatloom-cli midi monitor 30     # print what your controller sends (check a profile)
 ./build/src/app/beatloom-cli midi learn mixer/1/volume
 ./build/src/app/beatloom-cli pads 120            # play the test kit live from your pads (JACK/PipeWire)
+
+# Plugins (LV2, CLAP; VST3 is listed but not hosted yet)
+./build/src/app/beatloom-cli plugins scan                 # out-of-process, cached, crash-safe
+./build/src/app/beatloom-cli plugins list reverb          # search the browser list
+./build/src/app/beatloom-cli plugins params lv2:http://plugin.org.uk/swh-plugins/amp
+./build/src/app/beatloom-cli plugins render-fx lv2:http://plugin.org.uk/swh-plugins/amp out.wav 2 0=-12
 ```
 
 ## Audio cards and drivers
@@ -78,8 +86,10 @@ The current images are placeholders made by `tools/gen_rig_art.py`; replace any 
 | `src/midi` | Controllers | MIDI parsing, controller profiles, MIDI learn, pad mode (banks, note repeat, 16 levels, choke), ALSA device detection. |
 | `profiles/controllers` | Profiles | One JSON file per controller model. Values marked as unchecked need a hardware owner to confirm. |
 | `src/rig` | Guitar rig | Pedals, amp heads and cabinets chained in series on a pedalboard. Real-time safe, same rules as the engine. |
-| `src/app` | Apps | `beatloom-cli` and the Qt GUI. |
-| `tests` | Unit tests | Plain CTest executables; move to Catch2 as they grow. |
+| `src/app` | Apps | `beatloom-cli`, the Qt GUI, and `beatloom-plugin-host` (the plugin sandbox and scan helper). |
+| `src/plugins` | Plugin hosting | Registry, scanner, sandbox client (`beatloom::plugins`, linked by the DAW) and format hosts for CLAP, LV2 and VST3 discovery (`beatloom::plugin_hosting`, linked only by `beatloom-plugin-host`). |
+| `third_party/clap` | CLAP headers | Vendored, MIT. |
+| `tests` | Unit tests | Plain CTest executables; move to Catch2 as they grow. `tests/plugins` builds test `.clap` files, including ones that crash and hang on purpose. |
 
 ## License
 

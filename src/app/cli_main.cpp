@@ -6,6 +6,7 @@
 #include "beatloom/io/LatencyProbe.hpp"
 #include "beatloom/io/WavWriter.hpp"
 #include "midi_cli.hpp"
+#include "plugins_cli.hpp"
 #include "rig_cli.hpp"
 #include "vinyl_cli.hpp"
 
@@ -42,6 +43,7 @@ static void usage()
     vinylUsage();
     midiUsage();
     rigUsage();
+    std::puts("\nplugins:\n       beatloom-cli plugins ...   scan, list and try LV2/CLAP plugins (run without args for help)");
 }
 
 struct Options {
@@ -217,6 +219,8 @@ int main(int argc, char** argv)
         return 1;
     }
     const std::string cmd = argv[1];
+    if (cmd == "plugins")
+        return runPluginsCommand(argc - 2, argv + 2);
     if (const int rc = vinylCommand(cmd, argc, argv); rc >= 0)
         return rc;
     if (const int rc = midiCliCommand(cmd, argc, argv); rc >= 0)
