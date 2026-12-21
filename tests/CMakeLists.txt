@@ -19,6 +19,9 @@ freestudio_test(test_rig)
 target_compile_definitions(test_rig PRIVATE FREESTUDIO_RIG_ART_DIR="${FREESTUDIO_RIG_ART_DIR}")
 freestudio_test(test_rig_live)
 
+freestudio_test(test_studio)
+target_link_libraries(test_studio PRIVATE freestudio::studio)
+
 # ---- plugin hosting -------------------------------------------------------
 freestudio_test(test_plugin_registry)
 target_link_libraries(test_plugin_registry PRIVATE freestudio::plugins)
@@ -60,3 +63,12 @@ if(have_lv2)
   target_compile_definitions(test_plugin_sandbox PRIVATE BL_HAVE_LV2=1)
 endif()
 set_tests_properties(test_plugin_sandbox PROPERTIES TIMEOUT 60)
+
+# ---- the window -----------------------------------------------------------
+if(TARGET freestudio_gui)
+  freestudio_test(test_gui)
+  target_link_libraries(test_gui PRIVATE freestudio_gui)
+  add_dependencies(test_gui freestudio-plugin-host fs_test_gain)
+  set_tests_properties(test_gui PROPERTIES TIMEOUT 60 ENVIRONMENT
+    "FREESTUDIO_PLUGIN_HOST=$<TARGET_FILE:freestudio-plugin-host>;VST3_PATH=${CMAKE_CURRENT_BINARY_DIR}/vst3")
+endif()

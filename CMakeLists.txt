@@ -25,6 +25,7 @@ add_subdirectory(src/io)
 add_subdirectory(src/vinyl)
 add_subdirectory(src/rig)
 add_subdirectory(src/plugins)
+add_subdirectory(src/studio)
 add_subdirectory(src/app)
 
 if(FREESTUDIO_BUILD_TESTS)

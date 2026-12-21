@@ -3,8 +3,10 @@
 A free, pattern-first DAW for Linux, built for beatmakers. C++20, Qt 6, JACK/PipeWire,
 VST3, CLAP and LV2 hosting, and shareable `.fspack` packs for the community.
 
-Early development. What works today, from the command line:
+Early development. What works today:
 
+- The studio window: channel rack and step sequencer, piano roll with slides and ghost notes, playlist, mixer
+  with reverb and delay sends, pedalboard, 4x4 pads, scratch deck, browser, undo, projects and WAV export.
 - Audio output and input through PipeWire, JACK or ALSA, with device selection, hotplug and latency measurement.
 - Turntable control with timecode vinyl (Serato, Traktor, Mixvibes, Pioneer formats) driving a scratch deck.
 - Pad controllers over MIDI: controller profiles, MIDI learn, pad mode with banks, note repeat and 16 levels.
@@ -13,7 +15,8 @@ Early development. What works today, from the command line:
 - Live playing through plugins: a MIDI keyboard, pads or the computer keyboard into an instrument, or a guitar or mic into an effect chain.
 - A guitar rig: pedals, amp heads and cabinets on a pedalboard.
 
-The Qt user interface is still a placeholder; `docs/design/` holds the UI mockup.
+Not there yet: audio recording, automation, time signatures other than 4/4, and `.fspack` import
+from the window. The window follows the mockup in `docs/design/`.
 
 ## Build
 
@@ -24,14 +27,14 @@ sudo apt install cmake ninja-build g++ libpipewire-0.3-dev libjack-jackd2-dev li
 # Optional: real plugins for the plugin tests and for trying things out.
 sudo apt install swh-lv2 dpf-plugins-vst3
 
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build
 ctest --test-dir build --output-on-failure
 
+./build/src/app/freestudio                         # the studio
 ./build/src/app/freestudio-cli render tone.wav 2   # offline render to WAV
 ./build/src/app/freestudio-cli devices             # sound cards per driver
 ./build/src/app/freestudio-cli play 2              # live, Auto picks PipeWire > JACK > ALSA
-./build/src/app/freestudio                         # placeholder Qt window
 ./build/src/app/freestudio-cli scratch loop.wav serato_2a   # scratch a sample with a timecode record
 
 # Pad controllers and MIDI (needs libasound2-dev for devices; logic and tests build without it)
@@ -52,6 +55,32 @@ ctest --test-dir build --output-on-failure
 ./build/src/app/freestudio-cli plugins render-inst <instrument key> phrase.wav [<effect key> ...]
 ./build/src/app/freestudio-cli plugins doctor                              # Windows plugins: Wine and yabridge check
 ```
+
+## Using the window
+
+FreeStudio opens with a short demo beat. Press Space to loop the current pattern, or L and then Space for the
+whole song. Click steps to change the beat; F5 to F8 switch between Make, Studio, Mix and Perform.
+
+| Do this | To |
+| --- | --- |
+| Click or drag over steps | Paint steps |
+| Double-click a sound in the browser, or drag it onto the rack or playlist | Add it |
+| Click in the piano roll or playlist, right-click | Draw, erase |
+| Z S X D C ... and Q 2 W 3 E ... | Play the selected channel; `[` and `]` change octave |
+| Play live in the pedalboard | Hear a guitar or microphone through that mixer channel's effects; choose the input next to it |
+| Play a MIDI keyboard | Play the selected channel, plugin instruments included |
+| Right-click a knob | Type a value, reset it, or learn a MIDI control |
+| Shift while dragging a knob | Fine control |
+| Drag the record | Scratch. The Mouse button picks a timecode vinyl instead |
+| Click the audio text in the status bar | Pick the sound card, buffer and channels |
+
+A project is a folder, `MyBeat.fsproj/`, with a readable `project.json` and copies of its samples.
+
+### Themes
+
+Pick one in View > Theme. A theme is a folder with a `theme.json`, in `assets/themes/` or
+`~/.config/freestudio/themes/`. List only the colours you change and name a `base` for the rest;
+`assets/themes/ember/theme.json` is a short example. Saving the file restyles the running window.
 
 ## Plugins from FL Studio
 
@@ -118,7 +147,7 @@ Fifth Dub is a tape generation-loss pedal: wow and flutter, saturation, shrinkin
 hiss and dropouts, as if the sound were dubbed onto worn cassette again and again.
 
 Device artwork lives in `assets/themes/default/art/rig/` as one SVG plus a `.layout.json` per device.
-The current images are placeholders made by `tools/gen_rig_art.py`; replace any SVG to give a device real art.
+The window paints its own simple pedals and does not use these images yet. They are placeholders made by `tools/gen_rig_art.py`; replace any SVG to give a device real art.
 
 ## Layout
 
@@ -132,7 +161,8 @@ The current images are placeholders made by `tools/gen_rig_art.py`; replace any 
 | `src/midi` | Controllers | MIDI parsing, controller profiles, MIDI learn, pad mode (banks, note repeat, 16 levels, choke), ALSA device detection. |
 | `profiles/controllers` | Profiles | One JSON file per controller model. Values marked as unchecked need a hardware owner to confirm. |
 | `src/rig` | Guitar rig | Pedals, amp heads and cabinets chained in series on a pedalboard. Real-time safe, same rules as the engine. |
-| `src/app` | Apps | `freestudio-cli`, the Qt GUI, and `freestudio-plugin-host` (the plugin sandbox and scan helper). |
+| `src/studio` | Studio engine | Sequencer, sampler and synth voices, pads, deck and mixer in one real-time node; built-in sounds, project files, WAV render. No Qt. |
+| `src/app` | Apps | `freestudio-cli`, the Qt GUI (`src/app/gui`), and `freestudio-plugin-host` (the plugin sandbox and scan helper). |
 | `src/plugins` | Plugin hosting | Registry, scanner, sandbox client (`freestudio::plugins`, linked by the DAW) and format hosts for VST3, CLAP and LV2 (`freestudio::plugin_hosting`, linked only by `freestudio-plugin-host`). |
 | `third_party/clap` | CLAP headers | Vendored, MIT. |
 | `third_party/vst3` | VST3 interface headers | Vendored, MIT (VST SDK 3.8.1 `pluginterfaces`). |
