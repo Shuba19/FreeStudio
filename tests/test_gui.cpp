@@ -246,22 +246,57 @@ int main(int argc, char** argv)
         auto& board = s.node().rig(3);
         CHECK(board.size() >= 2);
         const auto first = std::string(board.at(0).info().id);
-        click(view, {10 + 46, 10 + 134 - 20});
+        constexpr double top = 58 + 10;   // below the live strip
+        click(view, {10 + 46, top + 134 - 20});
         CHECK(board.at(0).bypassed());
         s.undo();
         CHECK(!board.at(0).bypassed());
-        drag(view, {10 + 46, 10 + 78}, {10 + 92 + 12 + 46, 10 + 78});
+        drag(view, {10 + 46, top + 78}, {10 + 92 + 12 + 46, top + 78});
         CHECK(board.at(1).info().id == first);
         s.undo();
         CHECK(board.at(0).info().id == first);
+        // Live playing opens an input, follows the selected channel and is off again on a second click.
+        CHECK(s.liveInsert() == -1);
+        click(view, {46, 17});
+        CHECK(s.liveInsert() == 3);
+        CHECK(!s.audio().wantedConfig().inputChannels.empty());
+        s.selectInsert(4);
+        wait(40);
+        click(view, {46, 17});
+        CHECK(s.liveInsert() == 4);
+        click(view, {46, 17});
+        CHECK(s.liveInsert() == -1);
+        s.selectInsert(3);
         const auto preset = rig::fromJson(rig::builtinPresets().front().json);
         CHECK(preset.has_value());
         s.editRig(3, "Load rig", [&](rig::Pedalboard& b) { CHECK(rig::apply(*preset, b).empty()); });
         CHECK(board.size() == preset->chain.size());
         w.setWorkspace(MainWindow::Space::Studio);
         wait(60);
+        s.setLiveInsert(3);
+        wait(60);
         shot(w, "rig");
+        s.setLiveInsert(-1);
         s.undo();
+
+        // A VST3 effect loads into the same chain.
+        const auto* gain = [&]() -> const plugins::PluginInfo* {
+            CHECK(waitFor([&] { return !s.scanning(); }, 20000));
+            s.scanPlugins(true);
+            CHECK(waitFor([&] { return !s.scanning(); }, 20000));
+            for (const auto* i : s.registry().search({}))
+                if (i->format == plugins::PluginFormat::Vst3 && i->kind != plugins::PluginKind::Instrument)
+                    return i;
+            return nullptr;
+        }();
+        CHECK(gain != nullptr);
+        if (gain) {
+            s.addPluginEffect(*gain);
+            wait(100);
+            const auto running = s.plugin(s.project().mixer[3].plugins.back().id);
+            CHECK(running && running->state() == plugins::SandboxState::Running);
+            s.undo();
+        }
     }
 
     // Every workspace and theme draws, also at laptop size.

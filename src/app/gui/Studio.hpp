@@ -100,8 +100,14 @@ public:
     studio::SampleBank& bank() { return bank_; }
     io::AudioDeviceManager& audio() { return devices_; }
     void openAudio(const io::AudioConfig& config, bool remember);
-    /// Opens inputs 1 and 2 if no input is open (the turntable needs them).
+    /// Opens inputs 1 and 2 unless two inputs are open (the turntable needs them).
     void needInputs();
+    /// Plays the sound card input through an insert's effects; -1 stops. Not saved with the
+    /// project: opening someone's beat must never open the microphone.
+    void setLiveInsert(int insert);
+    [[nodiscard]] int liveInsert() const { return node_->liveInsert.load(); }
+    /// Opens another input for live playing.
+    void pickInput(const rig::InputChoice& choice);
     [[nodiscard]] QString midiName() const { return midiName_; }
 
     plugins::PluginRegistry& registry() { return registry_; }

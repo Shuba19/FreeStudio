@@ -584,10 +584,28 @@ void Studio::openAudio(const io::AudioConfig& config, bool remember)
 void Studio::needInputs()
 {
     auto config = devices_.wantedConfig();
-    if (!config.inputChannels.empty())
+    if (config.inputChannels.size() >= 2)
         return;
     config.inputChannels = {0, 1};
     openAudio(config, true);
+}
+
+void Studio::setLiveInsert(int insert)
+{
+    if (insert >= 0) {
+        if (auto config = devices_.wantedConfig(); config.inputChannels.empty()) {
+            config.inputChannels = {0};
+            openAudio(config, true);
+        }
+        Q_EMIT message("Live input is on. Use headphones: a microphone near speakers can howl.");
+    }
+    node_->liveInsert.store(insert);
+    Q_EMIT devicesChanged();
+}
+
+void Studio::pickInput(const rig::InputChoice& choice)
+{
+    openAudio(rig::applyInputChoice(devices_.wantedConfig(), choice), true);
 }
 
 void Studio::openMidi()

@@ -31,6 +31,8 @@ struct PluginInfo {
     std::uint32_t audioInputs = 0;   // channel count, 0 if unknown
     std::uint32_t audioOutputs = 0;
     bool hasMidiInput = false;
+    /// Empty for native Linux plugins; "yabridge" for Windows plugins bridged through Wine.
+    std::string bridge;
 
     /// Stable key used by projects, packs and the registry: "<format>:<id>".
     [[nodiscard]] std::string key() const;
@@ -51,5 +53,10 @@ std::vector<std::string> splitTabs(std::string_view line);
 /// Best-effort mapping of plugin-provided categories to a kind.
 PluginKind kindFromClapFeatures(const std::vector<std::string>& features);
 PluginKind kindFromVst3SubCategories(std::string_view subCategories);
+
+/// True for a .vst3 or .clap that yabridge generated to bridge a Windows plugin. yabridge puts
+/// its bundles in a "yabridge" folder and keeps the Windows binary next to the Linux one
+/// (Contents/x86_64-win). Detection by layout is a best guess; it never loads the plugin.
+bool isYabridgePath(const std::string& path);
 
 } // namespace freestudio::plugins

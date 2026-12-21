@@ -387,6 +387,7 @@ void StudioNode::prepare(double sampleRate, std::uint32_t maxFrames)
     for (auto& b : boards_)
         b->prepare(sampleRate, maxFrames);
     deck.prepare(sampleRate);
+    liveInput.prepare(sampleRate, maxFrames);
     if (changed)
         for (const auto& w : attached_)
             if (const auto p = w.lock()) {
@@ -687,6 +688,10 @@ void StudioNode::mix(const engine::ProcessContext& ctx, std::span<float> left, s
 
     const auto deckTo = static_cast<std::size_t>(std::clamp(deckInsert.load(std::memory_order_relaxed), 0, kInsertCount - 1));
     deck.process(ctx.inputLeft, ctx.inputRight, st.buses[deckTo][0].data(), st.buses[deckTo][1].data(), n);
+    if (const int to = liveInsert.load(std::memory_order_relaxed); to >= 0 && to < kInsertCount) {
+        auto& bus = st.buses[static_cast<std::size_t>(to)];
+        liveInput.process(ctx, std::span(bus[0].data(), n), std::span(bus[1].data(), n));
+    }
 
     // Inserts 1..9, then the two send buses, then the master.
     for (int step = 1; step <= kInsertCount; ++step) {

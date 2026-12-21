@@ -269,9 +269,7 @@ void Browser::fillPlugins()
     tree_->addTopLevelItem(instruments);
     tree_->addTopLevelItem(effects);
     for (const auto* p : s_.registry().search(q)) {
-        if (p->format == plugins::PluginFormat::Vst3)
-            continue;   // found by the scanner, but there is no VST3 host yet
-        const auto format = p->format == plugins::PluginFormat::Clap ? "CLAP" : "LV2";
+        const auto format = p->format == plugins::PluginFormat::Vst3 ? "VST3" : p->format == plugins::PluginFormat::Clap ? "CLAP" : "LV2";
         auto* i = item(QString("%1%2  ·  %3").arg(s_.registry().isFavorite(p->key()) ? "★ " : "", qs(p->name), format), Plugin, qs(p->key()));
         i->setToolTip(0, qs(p->vendor.empty() ? p->category : p->vendor + ", " + p->category));
         (p->kind == plugins::PluginKind::Instrument ? instruments : effects)->addChild(i);

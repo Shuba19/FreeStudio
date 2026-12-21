@@ -4,6 +4,7 @@
 //   BL_HANG_IN_INIT        never returns from clap_entry.init
 //   BL_CRASH_AFTER_BLOCKS  segfaults in process() after N blocks
 //   BL_HANG_AFTER_BLOCKS   stops returning from process() after N blocks
+//   BL_INSTRUMENT          no audio input; outputs 0.5 * gain * velocity while a note is held
 #include <clap/clap.h>
 
 #include <atomic>
@@ -19,22 +20,38 @@
 
 namespace {
 
+#ifdef BL_INSTRUMENT
+const char* kFeatures[] = {CLAP_PLUGIN_FEATURE_INSTRUMENT, CLAP_PLUGIN_FEATURE_SYNTHESIZER, nullptr};
+#else
 const char* kFeatures[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT, CLAP_PLUGIN_FEATURE_UTILITY, nullptr};
+#endif
+
+#ifdef BL_INSTRUMENT
+#define BL_PLUGIN_NAME "Test Synth"
+#else
+#define BL_PLUGIN_NAME "Test Gain"
+#endif
 
 const clap_plugin_descriptor kDesc = {
-    CLAP_VERSION_INIT, BL_PLUGIN_ID, "Test Gain", "FreeStudio Tests", "", "", "", "1.0.0", "Gain for tests", kFeatures};
+    CLAP_VERSION_INIT, BL_PLUGIN_ID, BL_PLUGIN_NAME, "FreeStudio Tests", "", "", "", "1.0.0", "Gain for tests", kFeatures};
 
 struct Gain {
     clap_plugin plugin;
     const clap_host* host;
     std::atomic<double> gain{1.0};  // read by the main thread (params, state), written in process()
     long blocks = 0;
+    int held = 0;          // instrument: notes currently down
+    float velocity = 0.0f; // instrument: velocity of the last note on
 };
 
 Gain* self(const clap_plugin* p) { return static_cast<Gain*>(p->plugin_data); }
 
 // ---- audio ports: one stereo in, one stereo out ----
+#ifdef BL_INSTRUMENT
+uint32_t portsCount(const clap_plugin*, bool isInput) { return isInput ? 0 : 1; }
+#else
 uint32_t portsCount(const clap_plugin*, bool) { return 1; }
+#endif
 bool portsGet(const clap_plugin*, uint32_t index, bool isInput, clap_audio_port_info* info)
 {
     if (index != 0)
@@ -129,11 +146,38 @@ clap_process_status process(const clap_plugin* p, const clap_process* proc)
         while (true)
             std::this_thread::sleep_for(std::chrono::seconds(1));
 #endif
+#ifdef BL_INSTRUMENT
+    // Sample accurate: walk the block and apply note events at their time.
+    const auto* in = proc->in_events;
+    const uint32_t nEvents = in->size(in);
+    uint32_t next = 0;
+    for (uint32_t f = 0; f < proc->frames_count; ++f) {
+        while (next < nEvents && in->get(in, next)->time <= f) {
+            const auto* h = in->get(in, next++);
+            if (h->space_id != CLAP_CORE_EVENT_SPACE_ID)
+                continue;
+            if (h->type == CLAP_EVENT_NOTE_ON) {
+                ++g->held;
+                g->velocity = static_cast<float>(reinterpret_cast<const clap_event_note*>(h)->velocity);
+            } else if (h->type == CLAP_EVENT_NOTE_OFF && g->held > 0) {
+                --g->held;
+            } else if (h->type == CLAP_EVENT_PARAM_VALUE) {
+                const auto* e = reinterpret_cast<const clap_event_param_value*>(h);
+                if (e->param_id == 0)
+                    g->gain = e->value;
+            }
+        }
+        const float v = g->held > 0 ? 0.5f * static_cast<float>(g->gain) * g->velocity : 0.0f;
+        proc->audio_outputs[0].data32[0][f] = v;
+        proc->audio_outputs[0].data32[1][f] = v;
+    }
+#else
     applyEvents(g, proc->in_events);
     const auto gain = static_cast<float>(g->gain);
     for (uint32_t c = 0; c < 2; ++c)
         for (uint32_t i = 0; i < proc->frames_count; ++i)
             proc->audio_outputs[0].data32[c][i] = proc->audio_inputs[0].data32[c][i] * gain;
+#endif
     return CLAP_PROCESS_CONTINUE;
 }
 

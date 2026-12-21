@@ -587,8 +587,149 @@ private:
     DelayLine pre_;
 };
 
-constexpr std::array<const DeviceInfo*, 11> kPedals{&kGate, &kComp, &kBoost, &kOd, &kDist, &kFuzz,
-                                                    &kChorus, &kPhaser, &kTrem, &kDelay, &kVerb};
+// ---------------------------------------------------------------------------------------------
+// Fifth Dub: tape generation loss (a worn cassette or VHS copied one too many times)
+// ---------------------------------------------------------------------------------------------
+constexpr std::array kDubParams{
+    ParamInfo{"wow", "Wow", 0.0f, 10.0f, 4.0f, ""},
+    ParamInfo{"flutter", "Flutter", 0.0f, 10.0f, 3.0f, ""},
+    ParamInfo{"saturate", "Saturate", 0.0f, 10.0f, 4.0f, ""},
+    ParamInfo{"failure", "Failure", 0.0f, 10.0f, 2.0f, ""},
+    ParamInfo{"hiss", "Hiss", 0.0f, 10.0f, 3.0f, ""},
+    ParamInfo{"generation", "Generation", 0.0f, 10.0f, 5.0f, ""},
+    ParamInfo{"mix", "Mix", 0.0f, 100.0f, 100.0f, "%"},
+};
+constexpr DeviceInfo kDub{"rig.pedal.fifth-dub", "Fifth Dub", DeviceKind::Pedal, "lo-fi tape",
+    "Lo-fi 'generation loss' pedals that model audio dubbed again and again onto worn cassette or VHS tape",
+    "Worn-tape degradation: slow wow and fast flutter bend the pitch, the tape saturates, the bandwidth "
+    "narrows with each Generation, hiss creeps in, and Failure adds dropouts where the tape is creased.", kDubParams};
+
+class FifthDub final : public Device {
+public:
+    FifthDub() : Device(kDub) {}
+
+    void prepare(double sr, std::uint32_t) override
+    {
+        sr_ = sr;
+        for (auto& d : line_) d.resize(static_cast<std::size_t>(sr * 0.05));
+        dropGain_.prepare(sr, 15.0);
+        reset();
+    }
+
+    void reset() noexcept override
+    {
+        for (int c = 0; c < 2; ++c) {
+            line_[c].reset(); hp_[c].reset(); lp1_[c].reset(); lp2_[c].reset(); bump_[c].reset(); dc_[c].reset();
+            hissLp_[c].reset(); hissHp_[c].reset();
+        }
+        flutter_.reset(0.0f);
+        wowValue_ = wowTarget_ = 0.0f;
+        wowCountdown_ = 0;
+        dropCountdown_ = static_cast<std::int64_t>(sr_);
+        dropRemaining_ = 0;
+        dropGain_.setImmediate(1.0f);
+        lastGeneration_ = -1.0f;
+    }
+
+    void process(std::span<float> l, std::span<float> r) noexcept override
+    {
+        auto f = frame(l, r);
+        const float wowDepth = knob01(p(0)) * static_cast<float>(sr_ * 0.0035);     // up to 3.5 ms of drift
+        const float flutterDepth = knob01(p(1)) * static_cast<float>(sr_ * 0.00025); // up to 0.25 ms, fast
+        const float drive = 1.0f + 5.0f * knob01(p(2));
+        const float failure = knob01(p(3));
+        const float hiss = knob01(p(4)) * knob01(p(4)) * 0.03f;
+        const float wet = p(6) / 100.0f;
+        updateTone(knob01(p(5)));
+
+        const float base = static_cast<float>(sr_ * 0.006) + wowDepth; // keep the read point behind the write point
+        const float wowSmooth = 1.0f - std::exp(-2.0f * kPi * 1.5f / static_cast<float>(sr_));
+        const float norm = 1.0f / drive; // unity for quiet signals, so Saturate changes tone, not level
+
+        for (std::size_t i = 0; i < f.n; ++i) {
+            // Wow: a slowly wandering random target, smoothed, so the pitch drifts unevenly.
+            if (--wowCountdown_ <= 0) {
+                wowTarget_ = random();
+                wowCountdown_ = static_cast<std::int64_t>(sr_ * (0.25 + 0.5 * (0.5 + 0.5 * random())));
+            }
+            wowValue_ += (wowTarget_ - wowValue_) * wowSmooth;
+            const float flutterHz = 7.0f + 1.5f * wowValue_;
+            const float delay = base + wowDepth * wowValue_ + flutterDepth * flutter_.next(sr_, flutterHz);
+
+            // Failure: occasional dropouts where the oxide is worn or the tape is creased.
+            if (failure > 0.0f) {
+                if (dropRemaining_ > 0) {
+                    if (--dropRemaining_ == 0) dropGain_.setTarget(1.0f);
+                } else if (--dropCountdown_ <= 0) {
+                    const float depth = 0.15f + 0.7f * (0.5f + 0.5f * random()) * (1.0f - 0.6f * failure);
+                    dropGain_.setTarget(depth);
+                    dropRemaining_ = static_cast<std::int64_t>(sr_ * (0.02 + 0.13 * (0.5 + 0.5 * random())));
+                    // More failure, more often: every ~6 s at 1, a few per second at 10.
+                    const double meanGap = 6.0 / (0.3 + 9.7 * failure);
+                    dropCountdown_ = static_cast<std::int64_t>(sr_ * meanGap * (0.3 + 1.4 * (0.5 + 0.5 * random())));
+                }
+            } else {
+                dropGain_.setTarget(1.0f);
+            }
+            const float drop = dropGain_.next();
+
+            const float noise = random();
+            for (int c = 0; c < 2; ++c) {
+                const float x = f.ch[c][i];
+                line_[c].push(x);
+                float y = line_[c].read(delay + static_cast<float>(c) * 0.5f);
+                y = fastTanh(y * drive) * norm;                       // tape saturation
+                y = bump_[c].process(hp_[c].process(y));             // low cut and head bump
+                y = lp2_[c].process(lp1_[c].process(y));             // bandwidth shrinks per generation
+                y = y * drop;
+                y += hissHp_[c].highpass(hissLp_[c].lowpass(noise)) * hiss;
+                y = dc_[c].highpass(y);
+                f.ch[c][i] = x * (1.0f - wet) + y * wet;
+            }
+        }
+    }
+
+private:
+    void updateTone(float generation) noexcept
+    {
+        if (generation == lastGeneration_) return;
+        lastGeneration_ = generation;
+        // First generation: 14 kHz and tight lows. Tenth: a muffled 2.8 kHz with thin lows.
+        const float lpHz = expMap(1.0f - generation, 2800.0f, 14000.0f);
+        const float hpHz = 40.0f + 110.0f * generation;
+        for (int c = 0; c < 2; ++c) {
+            hp_[c].highpass(sr_, hpHz, 0.7);
+            bump_[c].peak(sr_, hpHz * 2.2, 1.0, 2.5);
+            lp1_[c].lowpass(sr_, lpHz, 0.7);
+            lp2_[c].lowpass(sr_, lpHz * 1.15, 0.55);
+            hissLp_[c].setLowpass(sr_, std::min(9000.0f, lpHz));
+            hissHp_[c].setLowpass(sr_, 1500.0);
+            dc_[c].setLowpass(sr_, 10.0);
+        }
+    }
+
+    /// Uniform in [-1, 1). xorshift32: no allocation, no locks.
+    float random() noexcept
+    {
+        rng_ ^= rng_ << 13;
+        rng_ ^= rng_ >> 17;
+        rng_ ^= rng_ << 5;
+        return static_cast<float>(rng_ >> 8) / 8388608.0f - 1.0f;
+    }
+
+    double sr_ = 48000.0;
+    std::array<DelayLine, 2> line_;
+    std::array<Biquad, 2> hp_, bump_, lp1_, lp2_;
+    std::array<OnePole, 2> hissLp_, hissHp_, dc_;
+    Lfo flutter_;
+    Smoothed dropGain_;
+    float wowValue_ = 0.0f, wowTarget_ = 0.0f, lastGeneration_ = -1.0f;
+    std::int64_t wowCountdown_ = 0, dropCountdown_ = 0, dropRemaining_ = 0;
+    std::uint32_t rng_ = 0x9E3779B9u;
+};
+
+constexpr std::array<const DeviceInfo*, 12> kPedals{&kGate, &kComp, &kBoost, &kOd, &kDist, &kFuzz,
+                                                    &kChorus, &kPhaser, &kTrem, &kDelay, &kVerb, &kDub};
 
 } // namespace
 
@@ -609,6 +750,7 @@ std::unique_ptr<Device> createPedal(const DeviceInfo& info)
     if (&info == &kTrem) return std::make_unique<PulseTrem>();
     if (&info == &kDelay) return std::make_unique<EmberEcho>();
     if (&info == &kVerb) return std::make_unique<GlasshouseVerb>();
+    if (&info == &kDub) return std::make_unique<FifthDub>();
     return nullptr;
 }
 

@@ -2,6 +2,7 @@
 
 #include "freestudio/plugins/ClapHost.hpp"
 #include "freestudio/plugins/Lv2Host.hpp"
+#include "freestudio/plugins/Vst3Host.hpp"
 
 namespace freestudio::plugins {
 
@@ -11,9 +12,7 @@ std::unique_ptr<PluginInstance> loadPlugin(PluginFormat format, const std::strin
     switch (format) {
     case PluginFormat::Clap: return loadClapPlugin(id, path, error);
     case PluginFormat::Lv2: return loadLv2Plugin(id, error);
-    case PluginFormat::Vst3:
-        error = "VST3 plugins are listed but not hosted yet (planned next, see the plugin hosting design)";
-        return nullptr;
+    case PluginFormat::Vst3: return loadVst3Plugin(id, path, error);
     }
     error = "unknown format";
     return nullptr;

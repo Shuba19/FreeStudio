@@ -17,11 +17,12 @@
 #include <algorithm>
 #include <cmath>
 #include <string_view>
+#include <utility>
 
 namespace freestudio::app {
 
 namespace {
-constexpr double kPedalW = 92, kPedalH = 134, kAmpW = 370, kCabW = 122, kGap = 12, kMargin = 10;
+constexpr double kPedalW = 92, kPedalH = 134, kAmpW = 370, kCabW = 122, kGap = 12, kMargin = 10, kLiveH = 58;
 
 QString qv(std::string_view s) { return QString::fromUtf8(s.data(), static_cast<int>(s.size())); }
 
@@ -51,6 +52,14 @@ QString valueText(const rig::ParamInfo& info, double v)
 RigView::RigView(Studio& studio, QWidget* parent) : Surface(parent), s_(studio)
 {
     setMinimumWidth(230);
+    setCached(true);
+    connect(&s_, &Studio::devicesChanged, this, [this] { update(); });
+    connect(&s_, &Studio::tick, this, [this] {
+        const float now = s_.liveInsert() >= 0 ? s_.node().liveInput.takeInputPeak() : 0.0f;
+        const float next = std::max(now, level_ * 0.85f) < 0.001f ? 0.0f : std::max(now, level_ * 0.85f);
+        if (std::exchange(level_, next) != next && isVisible())
+            updateOverlay();
+    });
     connect(&s_, &Studio::projectChanged, this, &RigView::relayout);
     connect(&s_, &Studio::selectionChanged, this, &RigView::relayout);
     relayout();
@@ -79,7 +88,7 @@ double RigView::layout(double w, std::vector<QRectF>& out) const
 {
     out.clear();
     const auto& board = s_.node().rig(s_.insert());
-    double x = kMargin, y = kMargin;
+    double x = kMargin, y = kLiveH + kMargin;
     const auto place = [&](double width, double height) {
         width = std::min(width, w - 2 * kMargin);
         if (x > kMargin && x + width > w - kMargin) {
@@ -302,7 +311,7 @@ void RigView::drawPlugin(QPainter& p, int slot, const QRectF& r)
     p.setPen(ok ? t.mute : rgb(0xff8b95));
     p.setFont(t.ui(9.5));
     p.drawText(QRectF(r.left() + 10, r.top() + 56, r.width() - 20, 14), Qt::AlignVCenter,
-               ok ? QString(ps.key.starts_with("clap:") ? "CLAP plugin" : "LV2 plugin") : running ? QString("Plugin crashed") : QString("Not loaded"));
+               ok ? QString(ps.key.starts_with("vst3:") ? "VST3 plugin" : ps.key.starts_with("clap:") ? "CLAP plugin" : "LV2 plugin") : running ? QString("Plugin crashed") : QString("Not loaded"));
     p.setFont(t.ui(10.5));
     if (ok)
         button(p, QRectF(r.left() + 10, r.bottom() - 54, r.width() - 20, 20), "Controls", false, [this, slot] { openPluginControls(slot); }, {}, ButtonLook::Chip);
@@ -318,15 +327,96 @@ void RigView::drawPlugin(QPainter& p, int slot, const QRectF& r)
     }, {}, ButtonLook::Chip);
 }
 
+/// The strip on top: play a guitar through this chain, and what a MIDI keyboard plays.
+void RigView::drawLive(QPainter& p)
+{
+    const auto& t = theme();
+    const int insert = s_.insert(), live = s_.liveInsert();
+    const bool on = live == insert;
+    const double w = width();
+    p.fillRect(QRectF(0, 0, w, kLiveH), on ? withAlpha(t.accent, 0.10) : t.bg0);
+    p.setPen(t.line);
+    p.drawLine(QPointF(0, kLiveH), QPointF(w, kLiveH));
+
+    p.setFont(t.ui(10.5, QFont::DemiBold));
+    button(p, QRectF(10, 7, 72, 20), on ? "Live on" : "Play live", on, [this, insert, on] { s_.setLiveInsert(on ? -1 : insert); },
+           live >= 0 && !on ? QString("The input plays through %1 now. Click to move it here.").arg(qs(s_.project().mixer[static_cast<std::size_t>(live)].name))
+                            : QString("Play a guitar, bass or microphone through these effects"),
+           ButtonLook::Chip);
+    const auto config = s_.audio().wantedConfig();
+    const auto source = config.inputChannels.empty() ? QString("Choose input") : QString("Input %1").arg(config.inputChannels.front() + 1);
+    button(p, QRectF(88, 7, 88, 20), source + " ▾", false, [this] {
+        // Queued, so the click is over before the menu's own event loop starts.
+        QMetaObject::invokeMethod(this, [this] { inputMenu(mapToGlobal(QPoint(88, 29))); }, Qt::QueuedConnection);
+    }, "Choose which sound card input to play", ButtonLook::Chip);
+    auto& input = s_.node().liveInput;
+    knob(p, QRectF(182, 5, 24, 24), {"Input gain", static_cast<double>(input.gainDb()), -24, 24, 0,
+                                     [this](double v) {
+                                         s_.node().liveInput.setGainDb(static_cast<float>(v));
+                                         update();
+                                     },
+                                     [](double v) { return QString("%1 dB").arg(v, 0, 'f', 1); }, {}},
+         t.accent, true);
+    meter_ = QRectF(214, 13, std::clamp(w - 224, 0.0, 180.0), 8);
+    p.setPen(Qt::NoPen);
+    p.setBrush(t.bg3);
+    p.drawRoundedRect(meter_, 3, 3);
+
+    p.setPen(t.mute);
+    p.setFont(t.ui(10));
+    const auto keys = s_.midiName().isEmpty() ? QString("Computer keys play ") : s_.midiName() + " plays ";
+    const auto line = keys + (s_.channel() ? qs(s_.channel()->name) : QString("nothing: add a channel"));
+    p.drawText(QRectF(12, 33, w - 24, 18), Qt::AlignVCenter, p.fontMetrics().elidedText(line, Qt::ElideMiddle, static_cast<int>(w) - 24));
+    zone(QRectF(10, 33, w - 20, 18), "Notes play the channel selected in the rack, plugin instruments included");
+}
+
+void RigView::paintOverlay(QPainter& p)
+{
+    if (level_ <= 0.0f || meter_.width() <= 0)
+        return;
+    const double db = 20.0 * std::log10(static_cast<double>(level_));
+    p.setPen(Qt::NoPen);
+    p.setBrush(level_ >= 0.98f ? rgb(0xff5f6d) : theme().accent);
+    p.drawRoundedRect(QRectF(meter_.topLeft(), QSizeF(meter_.width() * std::clamp((db + 60) / 60, 0.0, 1.0), meter_.height())), 3, 3);
+}
+
+void RigView::inputMenu(QPoint at)
+{
+    const auto config = s_.audio().wantedConfig();
+    QMenu m(this);
+    const auto choices = rig::listInputChoices(s_.audio(), config.backend);
+    for (const auto& c : choices) {
+        auto* a = m.addAction(qs(c.label) + (c.isDefault ? "  (default)" : ""), this, [this, c] { s_.pickInput(c); });
+        a->setCheckable(true);
+        a->setChecked(!config.inputChannels.empty() && config.inputChannels.front() == c.channel && config.inputDevice == c.deviceId);
+    }
+    if (choices.empty())
+        m.addAction("No inputs found. Is the sound card plugged in?")->setEnabled(false);
+    m.addSeparator();
+    const auto mode = s_.node().liveInput.mode();
+    for (const auto& [name, value] : {std::pair{"One input, both sides (guitar)", rig::InputMode::Mono},
+                                      std::pair{"Two inputs mixed together", rig::InputMode::MonoSum}, std::pair{"Two inputs in stereo", rig::InputMode::Stereo}}) {
+        auto* a = m.addAction(name, this, [this, value = value] {
+            if (value != rig::InputMode::Mono)
+                s_.needInputs();
+            s_.node().liveInput.setMode(value);
+        });
+        a->setCheckable(true);
+        a->setChecked(mode == value);
+    }
+    m.exec(at);
+}
+
 void RigView::paint(QPainter& p)
 {
     const auto& t = theme();
+    drawLive(p);
     const auto devices = s_.node().rig(s_.insert()).size();
     if (boxes_.size() != devices + pluginCount())
         (void)layout(width(), boxes_);
     if (boxes_.empty()) {
         p.setPen(t.mute);
-        p.drawText(rect().adjusted(20, 0, -20, 0), Qt::AlignCenter | Qt::TextWordWrap,
+        p.drawText(rect().adjusted(20, static_cast<int>(kLiveH), -20, 0), Qt::AlignCenter | Qt::TextWordWrap,
                    "No effects on this insert. Add pedals, an amp or a plugin with + Add effect.");
         return;
     }
@@ -371,7 +461,7 @@ void RigView::addMenu(QPoint at)
     plugins::BrowserQuery q;
     int shown = 0;
     for (const auto* info : s_.registry().search(q)) {
-        if (info->kind == plugins::PluginKind::Instrument || info->format == plugins::PluginFormat::Vst3)
+        if (info->kind == plugins::PluginKind::Instrument)
             continue;
         if (++shown > 40) {
             plug->addAction("More in the browser's Plugins tab")->setEnabled(false);
@@ -380,7 +470,7 @@ void RigView::addMenu(QPoint at)
         plug->addAction(qs(info->name), this, [this, copy = *info] { s_.addPluginEffect(copy); });
     }
     if (shown == 0)
-        plug->addAction("No LV2 or CLAP effects found")->setEnabled(false);
+        plug->addAction("No plugin effects found")->setEnabled(false);
     m.exec(at);
 }
 

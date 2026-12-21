@@ -339,7 +339,7 @@ void MainWindow::addChannelMenu(QPoint at)
     auto* plug = m.addMenu("Plugin instruments");
     int shown = 0;
     for (const auto* info : s_.registry().search({})) {
-        if (info->kind != plugins::PluginKind::Instrument || info->format == plugins::PluginFormat::Vst3)
+        if (info->kind != plugins::PluginKind::Instrument)
             continue;
         if (++shown > 40) {
             plug->addAction("More in the browser's Plugins tab")->setEnabled(false);

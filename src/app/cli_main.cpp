@@ -5,14 +5,21 @@
 #include "freestudio/io/AudioSettings.hpp"
 #include "freestudio/io/LatencyProbe.hpp"
 #include "freestudio/io/WavWriter.hpp"
+#include "freestudio/rig/ChainPreset.hpp"
+#include "freestudio/rig/LiveInput.hpp"
+#include "freestudio/rig/Presets.hpp"
 #include "midi_cli.hpp"
 #include "plugins_cli.hpp"
 #include "rig_cli.hpp"
 #include "vinyl_cli.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <sstream>
 #include <memory>
 #include <optional>
 #include <string>
@@ -43,7 +50,11 @@ static void usage()
     vinylUsage();
     midiUsage();
     rigUsage();
-    std::puts("\nplugins:\n       freestudio-cli plugins ...   scan, list and try LV2/CLAP plugins (run without args for help)");
+    std::puts("       freestudio-cli rig-inputs [--backend B]          list sound card inputs to play through\n"
+              "       freestudio-cli rig-live <preset> [seconds] [audio options] [--mode mono|sum|stereo] [--gain DB]\n"
+              "                                           play your guitar through a rig, live (0 seconds = until Ctrl+C)\n"
+              "                                           pick the jack with --in (e.g. --in 2); use --buffer 64 or 128 for low latency");
+    std::puts("\nplugins:\n       freestudio-cli plugins ...   scan, list, try and play VST3/CLAP/LV2 plugins live (run without args for help)");
 }
 
 struct Options {
@@ -212,6 +223,122 @@ static int runLive(const std::string& cmd, int argc, char** argv)
     return 0;
 }
 
+static int rigInputs(int argc, char** argv)
+{
+    auto o = parseOptions(argc, argv, 2);
+    if (!o.ok)
+        return 1;
+    io::AudioDeviceManager m;
+    const auto choices = rig::listInputChoices(m, o.config.backend);
+    if (choices.empty()) {
+        std::puts("no inputs found (is the interface plugged in and the audio server running?)");
+        return 1;
+    }
+    for (const auto& c : choices)
+        std::printf("%s [%s] %s\n    --backend %s --input-device %s --in %u\n", c.isDefault ? "*" : " ",
+                    std::string(io::toString(c.backend)).c_str(), c.label.c_str(),
+                    std::string(io::toString(c.backend)).c_str(), c.deviceId.c_str(), c.channel + 1);
+    return 0;
+}
+
+static int rigLive(int argc, char** argv)
+{
+    if (argc < 3) {
+        usage();
+        return 1;
+    }
+    // Pull out the rig-only flags, then hand the rest to the shared audio option parser.
+    rig::InputMode mode = rig::InputMode::Mono;
+    float gainDb = 0.0f;
+    std::vector<char*> rest{argv[0], argv[1]};
+    for (int i = 3; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--mode" && i + 1 < argc) {
+            const std::string v = argv[++i];
+            mode = v == "stereo" ? rig::InputMode::Stereo : v == "sum" ? rig::InputMode::MonoSum : rig::InputMode::Mono;
+        } else if (a == "--gain" && i + 1 < argc) {
+            gainDb = std::stof(argv[++i]);
+        } else {
+            rest.push_back(argv[i]);
+        }
+    }
+    auto o = parseOptions(static_cast<int>(rest.size()), rest.data(), 2);
+    if (!o.ok)
+        return 1;
+    // parseOptions() defaults to 2 seconds; a live rig runs until Ctrl+C unless told otherwise.
+    static const std::vector<std::string> kTakesValue{"--backend", "--device", "--input-device", "--rate",
+                                                      "--buffer", "--periods", "--out", "--in"};
+    bool secondsGiven = false;
+    for (std::size_t i = 2; i < rest.size(); ++i)
+        if (rest[i][0] != '-' && std::find(kTakesValue.begin(), kTakesValue.end(), rest[i - 1]) == kTakesValue.end())
+            secondsGiven = true;
+    if (!secondsGiven)
+        o.seconds = 0.0;
+    if (o.config.inputChannels.empty())
+        o.config.inputChannels = {0};
+
+    std::string text;
+    if (const auto* bp = rig::findBuiltinPreset(argv[2])) {
+        text = std::string(bp->json);
+    } else {
+        std::ifstream in(argv[2]);
+        if (!in) {
+            std::fprintf(stderr, "no factory preset or file named '%s' (see rig-list)\n", argv[2]);
+            return 1;
+        }
+        std::stringstream ss;
+        ss << in.rdbuf();
+        text = ss.str();
+    }
+    std::string err;
+    auto preset = rig::fromJson(text, &err);
+    if (!preset) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], err.c_str());
+        return 1;
+    }
+
+    rig::Pedalboard board;
+    for (const auto& w : rig::apply(*preset, board))
+        std::fprintf(stderr, "warning: %s\n", w.c_str());
+    rig::LiveRig live(board, o.config.masterLeft, o.config.masterRight);
+    live.input().setMode(mode);
+    live.input().setGainDb(gainDb);
+
+    // Declared after the rig so it stops the audio thread before the rig is destroyed.
+    io::AudioDeviceManager m;
+    if (!m.open(o.config, live.callback())) {
+        std::fprintf(stderr, "could not open audio: %s\n", m.lastError().c_str());
+        return 1;
+    }
+    printStatus(m);
+    if (m.activeBackend() == io::BackendKind::Dummy)
+        std::puts("note: running on the silent dummy clock, so there is no real input. Check `rig-inputs`.");
+    std::printf("playing through '%s' (input %u). Turn your amp or headphones down before you start.\n",
+                preset->name.c_str(), o.config.inputChannels.front() + 1);
+
+    auto meter = [](float peak) {
+        const float db = 20.0f * std::log10(std::max(peak, 1e-6f));
+        const int bars = std::clamp(static_cast<int>((db + 60.0f) / 3.0f), 0, 20);
+        static char buf[32];
+        for (int i = 0; i < 20; ++i)
+            buf[i] = i < bars ? '#' : '.';
+        buf[20] = 0;
+        return std::string(buf) + (peak >= 0.99f ? " CLIP" : "     ");
+    };
+    const auto start = std::chrono::steady_clock::now();
+    while (o.seconds <= 0.0 ||
+           std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() < o.seconds) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        board.collectGarbage();
+        std::printf("\rin  %s   out %s   xruns %llu ", meter(live.input().takeInputPeak()).c_str(),
+                    meter(board.takeOutputPeak()).c_str(), static_cast<unsigned long long>(m.xruns()));
+        std::fflush(stdout);
+    }
+    std::printf("\n");
+    m.close();
+    return 0;
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 2) {
@@ -225,6 +352,10 @@ int main(int argc, char** argv)
         return rc;
     if (const int rc = midiCliCommand(cmd, argc, argv); rc >= 0)
         return rc;
+    if (cmd == "rig-inputs")
+        return rigInputs(argc, argv);
+    if (cmd == "rig-live")
+        return rigLive(argc, argv);
     if (const int rc = rigCommand(cmd, argc, argv); rc >= 0)
         return rc;
 

@@ -5,6 +5,7 @@
 #include "freestudio/engine/SpscQueue.hpp"
 #include "freestudio/midi/PadMode.hpp"
 #include "freestudio/plugins/SandboxedPlugin.hpp"
+#include "freestudio/rig/LiveInput.hpp"
 #include "freestudio/rig/Pedalboard.hpp"
 #include "freestudio/studio/Deck.hpp"
 #include "freestudio/studio/SampleBank.hpp"
@@ -124,6 +125,9 @@ public:
 
     Deck deck;
     std::atomic<int> deckInsert{8};
+    /// A guitar or microphone, played live through one insert's pedalboard and plugins.
+    rig::LiveInputNode liveInput;
+    std::atomic<int> liveInsert{-1};   ///< -1 = off.
 
     // --- engine::Node ---
     void prepare(double sampleRate, std::uint32_t maxFrames) override;

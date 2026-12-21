@@ -2,6 +2,7 @@
 #include "freestudio/plugins/ClapHost.hpp"
 #include "freestudio/plugins/HostProcess.hpp"
 #include "freestudio/plugins/Lv2Host.hpp"
+#include "freestudio/plugins/Vst3Host.hpp"
 #include "freestudio/plugins/Vst3Scan.hpp"
 
 #include <cstdio>
@@ -15,7 +16,15 @@ int runScanHelper(PluginFormat format, const std::string& path)
     switch (format) {
     case PluginFormat::Clap: found = scanClapFile(path, error); break;
     case PluginFormat::Lv2: found = scanLv2(error); break;
-    case PluginFormat::Vst3: found = scanVst3Bundle(path, error); break;
+    case PluginFormat::Vst3:
+        // moduleinfo.json first (no code runs); otherwise load the bundle, as most Linux builds
+        // and yabridge's bridged Windows plugins ship without one.
+        found = scanVst3Bundle(path, error);
+        if (found.empty()) {
+            error.clear();
+            found = scanVst3BundleByLoading(path, error);
+        }
+        break;
     }
     for (const auto& p : found)
         std::printf("%s\n", serialize(p).c_str());

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <filesystem>
 
 namespace freestudio::plugins {
 
@@ -127,7 +128,7 @@ std::string serialize(const PluginInfo& p)
     for (const std::string& f :
          {std::string(toString(p.format)), p.id, p.name, p.vendor, p.version, p.category,
           std::string(toString(p.kind)), p.path, std::to_string(p.audioInputs), std::to_string(p.audioOutputs),
-          std::string(p.hasMidiInput ? "1" : "0")}) {
+          std::string(p.hasMidiInput ? "1" : "0"), p.bridge}) {
         out += '\t';
         out += escapeField(f);
     }
@@ -154,6 +155,8 @@ std::optional<PluginInfo> deserialize(std::string_view line)
     p.audioInputs = toU32(f[9]);
     p.audioOutputs = toU32(f[10]);
     p.hasMidiInput = f[11] == "1";
+    if (f.size() > 12)  // added after the first cache version; older lines simply have no bridge
+        p.bridge = f[12];
     return p;
 }
 
@@ -174,6 +177,17 @@ PluginKind kindFromVst3SubCategories(std::string_view sub)
     if (sub.find("Analyzer") != std::string_view::npos) return PluginKind::Analyzer;
     if (sub.find("Fx") != std::string_view::npos) return PluginKind::Effect;
     return PluginKind::Unknown;
+}
+
+bool isYabridgePath(const std::string& path)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path p(path);
+    for (const auto& part : p)
+        if (part == "yabridge")
+            return true;
+    return fs::exists(p / "Contents" / "x86_64-win", ec) || fs::exists(p / "Contents" / "x86-win", ec);
 }
 
 } // namespace freestudio::plugins

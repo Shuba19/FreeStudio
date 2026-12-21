@@ -265,6 +265,50 @@ void editingWhilePlayingIsSafe()
         }
 }
 
+void liveInputGoesThroughAnInsert()
+{
+    Rig t;
+    auto p = core::Project{};
+    p.mixer = blankProject().mixer;
+    for (auto& m : p.mixer) {
+        m.rig.clear();
+        m.plugins.clear();
+        m.reverbSend = m.delaySend = 0;
+    }
+    PlayOptions o;
+    t.node.syncRigs(p);
+    CHECK(t.node.publish(p, o, t.bank));
+    std::vector<float> in(kBlock), l(kBlock), r(kBlock);
+    const auto level = [&](int insert) {
+        t.node.liveInsert.store(insert);
+        float peak = 0;
+        for (int b = 0; b < 100; ++b) {
+            for (std::size_t i = 0; i < in.size(); ++i)
+                in[i] = 0.2f * std::sin(static_cast<float>(i) * 0.049087f * 2);
+            std::fill(l.begin(), l.end(), 0.0f);
+            std::fill(r.begin(), r.end(), 0.0f);
+            engine::ProcessContext ctx{kRate, kBlock};
+            ctx.inputLeft = in;
+            g_trap = true;
+            t.node.process(ctx, l, r);
+            g_trap = false;
+            if (b > 50)
+                for (const float x : r)   // a mono guitar must reach both sides
+                    peak = std::max(peak, std::abs(x));
+        }
+        return peak;
+    };
+    CHECK(level(-1) < 1e-4f);   // off unless asked for
+    const float dry = level(3);
+    CHECK(dry > 0.05f);
+    CHECK(t.node.liveInput.takeInputPeak() > 0.19f);
+    p.mixer[3].muted = true;
+    CHECK(t.node.publish(p, o, t.bank));
+    CHECK(level(3) < 1e-4f);    // it obeys its mixer channel
+    CHECK(level(4) > 0.05f);
+    CHECK(g_allocs == 0);
+}
+
 void deckFollowsTheHand()
 {
     Deck d;
@@ -367,6 +411,7 @@ int main()
     slidesGlide();
     padsAndKeyboardPlay();
     editingWhilePlayingIsSafe();
+    liveInputGoesThroughAnInsert();
     deckFollowsTheHand();
     projectRoundTrip();
     demoRenders();
