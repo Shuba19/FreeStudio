@@ -43,6 +43,11 @@ constexpr std::array kPresets{
         {"device":"rig.pedal.pulse-trem","params":{"rate":3,"depth":4,"shape":2}},
         {"device":"rig.pedal.ember-echo","params":{"time":600,"feedback":6,"tone":4,"mix":40}},
         {"device":"rig.pedal.glasshouse-verb","params":{"decay":9,"tone":5,"predelay":40,"mix":50}}]})"},
+    BuiltinPreset{"worn-cassette", R"({"format":"freestudio-rig","formatVersion":1,"name":"Worn Cassette","chain":[
+        {"device":"rig.amp.bluebird-clean","params":{"gain":4,"treble":5.5}},
+        {"device":"rig.cab.open-112","params":{"mic":4}},
+        {"device":"rig.pedal.fifth-dub","params":{"wow":5,"flutter":4,"saturate":5,"failure":3,"hiss":4,"generation":6,"mix":100}},
+        {"device":"rig.pedal.glasshouse-verb","params":{"decay":4,"mix":18}}]})"},
 };
 } // namespace
 

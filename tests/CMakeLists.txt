@@ -17,6 +17,7 @@ freestudio_test(test_midi)
 target_compile_definitions(test_midi PRIVATE FREESTUDIO_TEST_PROFILE_DIR="${PROJECT_SOURCE_DIR}/profiles/controllers")
 freestudio_test(test_rig)
 target_compile_definitions(test_rig PRIVATE FREESTUDIO_RIG_ART_DIR="${FREESTUDIO_RIG_ART_DIR}")
+freestudio_test(test_rig_live)
 
 # ---- plugin hosting -------------------------------------------------------
 freestudio_test(test_plugin_registry)
