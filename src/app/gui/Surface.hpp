@@ -25,6 +25,7 @@ struct Param {
     double step = 0.0;         ///< Wheel step; 0 = 1/50 of the range.
     double dragPixels = 160;   ///< Mouse travel for the full range.
     bool typeOnDoubleClick = false;   ///< Otherwise a double click resets.
+    std::function<void()> automate = {};   ///< Adds "Automate in the timeline" to the menu.
 };
 
 enum class ButtonLook { Plain, Chip, Bare };

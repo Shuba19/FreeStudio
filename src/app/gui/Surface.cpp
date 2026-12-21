@@ -158,8 +158,11 @@ void Surface::param(const QRectF& r, const Param& v, bool vertical)
         QMenu m(this);
         m.addAction("Type a value…", this, type);
         m.addAction("Reset", this, [v] { v.set(v.fallback); });
-        if (!v.target.isEmpty() && g_midiLearn) {
+        if (v.automate || (!v.target.isEmpty() && g_midiLearn))
             m.addSeparator();
+        if (v.automate)
+            m.addAction("Automate in the timeline", this, v.automate);
+        if (!v.target.isEmpty() && g_midiLearn) {
             m.addAction("Learn MIDI control…", this, [v] { g_midiLearn(v.target, v.name); });
         }
         m.exec(at);

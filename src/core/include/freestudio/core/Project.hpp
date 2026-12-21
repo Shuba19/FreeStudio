@@ -1,7 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace freestudio::core {
@@ -74,8 +77,17 @@ struct Clip {
     Ticks length = 0;            // 0 = one pass of the pattern; longer clips repeat it
     std::string sample;          // audio clip source, same format as Channel::sample
     Ticks offset = 0;            // where in the pattern or file the clip begins (after slicing)
+    Ticks fadeIn = 0;            // audio clips only, as are the next two
+    Ticks fadeOut = 0;
+    bool reversed = false;       // plays the same part of the file backwards
 
     friend bool operator==(const Clip&, const Clip&) = default;
+};
+
+enum class TrackKind : std::uint8_t {
+    Pattern,   // channel rack patterns and loose sounds; each channel picks its own mixer strip
+    Midi,      // one instrument, with note clips of its own
+    Audio,     // audio clips
 };
 
 struct PlaylistTrack {
@@ -83,6 +95,9 @@ struct PlaylistTrack {
     std::uint32_t color = 0x3ee6b8;
     bool muted = false;
     bool solo = false;
+    TrackKind kind = TrackKind::Pattern;
+    int insert = -1;             // MIDI and audio tracks: their own mixer strip
+    std::string channelId;       // MIDI tracks: the instrument, a channel in the rack
 
     friend bool operator==(const PlaylistTrack&, const PlaylistTrack&) = default;
 };
@@ -98,23 +113,70 @@ struct PluginSlot {
     friend bool operator==(const PluginSlot&, const PluginSlot&) = default;
 };
 
-/// One mixer strip. Strip 0 is the master; the last two are the reverb and delay buses.
+/// The pots and the fader of a mixer strip. Each can be automated and MIDI-learned.
+enum class StripParam : std::uint8_t { Gain, Drive, Filter, Pan, Volume, ReverbSend, ReverbPan, DelaySend, DelayPan };
+inline constexpr std::size_t kStripParamCount = 9;
+
+struct AutomationPoint {
+    Ticks tick = 0;
+    float value = 0.0f;          // in the parameter's own units
+
+    friend bool operator==(const AutomationPoint&, const AutomationPoint&) = default;
+};
+
+/// How one strip parameter moves over the song: straight lines between points.
+struct AutomationLane {
+    StripParam param = StripParam::Volume;
+    bool enabled = true;
+    std::vector<AutomationPoint> points;   // sorted by tick
+
+    [[nodiscard]] float at(double tick, float fallback) const noexcept;
+    friend bool operator==(const AutomationLane&, const AutomationLane&) = default;
+};
+
+/// One mixer strip. The first twelve are fixed: strip 0 is the master, 10 and 11 the reverb and
+/// delay buses. MIDI and audio tracks add their own strips after them.
+/// Signal order: gain, saturation, filter, pedalboard, plugins, fader and pan, then the sends.
 struct MixerInsert {
     std::string name;
     std::uint32_t color = 0x8b93a9;
+    float gain = 0.0f;           // dB before everything else, -24..24
+    float drive = 0.0f;          // 0..1 soft saturation, 0 = off
+    float filter = 0.0f;         // -1..1: low-pass to the left, high-pass to the right, 0 = off
     float volume = 0.8f;         // 0..1 fader position, see faderGain()
     float pan = 0.0f;
-    float reverbSend = 0.0f;     // 0..1
+    float reverbSend = 0.0f;     // 0..1, after the fader
     float delaySend = 0.0f;
+    float reverbPan = 0.0f;      // -1..1 pan of what goes to the bus, 0 = as it is on the strip
+    float delayPan = 0.0f;
     bool muted = false;
     bool solo = false;
     std::string rig;             // pedalboard as a freestudio-rig JSON document; empty = no pedals
     std::vector<PluginSlot> plugins;  // run after the pedalboard
+    std::vector<AutomationLane> automation;   // at most one lane per parameter; plays in song mode
+
+    [[nodiscard]] const AutomationLane* lane(StripParam p) const;
+    [[nodiscard]] AutomationLane* lane(StripParam p);
+    /// The parameter's value at a song position, automated or not.
+    [[nodiscard]] float valueAt(StripParam p, double tick) const noexcept;
 
     friend bool operator==(const MixerInsert&, const MixerInsert&) = default;
 };
 
-inline constexpr int kInsertCount = 12;
+struct StripParamInfo {
+    StripParam param;
+    const char* id;              // in project files and MIDI-learn targets
+    const char* name;
+    float min, max, fallback;
+    float MixerInsert::*field;
+};
+/// In StripParam order.
+[[nodiscard]] std::span<const StripParamInfo> stripParams() noexcept;
+[[nodiscard]] inline const StripParamInfo& info(StripParam p) noexcept { return stripParams()[static_cast<std::size_t>(p)]; }
+[[nodiscard]] std::optional<StripParam> stripParamFromId(std::string_view id) noexcept;
+
+inline constexpr int kFixedInserts = 12;   // master, nine strips, reverb and delay
+inline constexpr int kMaxInserts = 64;
 inline constexpr int kReverbInsert = 10;
 inline constexpr int kDelayInsert = 11;
 inline constexpr Ticks kBarTicks = 4 * kPpq;   // 4/4 only for now
@@ -128,7 +190,7 @@ inline constexpr Ticks kBarTicks = 4 * kPpq;   // 4/4 only for now
 
 struct Project {
     static constexpr const char* kFormat = "freestudio-project";
-    static constexpr int kFormatVersion = 1;
+    static constexpr int kFormatVersion = 2;   // 2: MIDI and audio tracks, strip pots, automation
 
     double tempoBpm = 140.0;
     std::vector<Channel> channels;
@@ -147,6 +209,24 @@ struct Project {
     [[nodiscard]] Ticks clipLength(const Clip& clip) const;
     /// End of the last clip, rounded up to a bar.
     [[nodiscard]] Ticks songLength() const;
+
+    /// Adds a track. MIDI and audio tracks get their own mixer strip, and MIDI tracks an
+    /// instrument channel. It goes in at `at`, or last when that is negative. Returns its index,
+    /// or -1 when the mixer is full.
+    int addTrack(TrackKind kind, std::string name, std::uint32_t color, int at = -1);
+    /// Deletes a track with its clips, and the strip, instrument and note clips that were only its own.
+    void removeTrack(int index);
+    /// Puts a new, empty note clip with its own pattern on a MIDI track. Returns the clip's index.
+    int addMidiClip(int track, Ticks start, Ticks length);
+    /// Whether a clip may lie on a track: no audio on MIDI tracks, only audio on audio tracks.
+    [[nodiscard]] bool accepts(int track, const Clip& clip) const;
+    /// Moves a clip's edges and keeps its content where it is on the timeline. Audio stops at the
+    /// beginning of its file.
+    void trim(Clip& clip, Ticks start, Ticks end) const;
+    /// Cuts a clip in two at a song position. The second part goes to the end of the playlist.
+    bool slice(int index, Ticks at);
+    /// The MIDI track that plays this channel, or -1.
+    [[nodiscard]] int trackOfChannel(const std::string& channelId) const;
 
     friend bool operator==(const Project&, const Project&) = default;
 

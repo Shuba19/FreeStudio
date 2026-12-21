@@ -49,7 +49,7 @@ core::Project blankProject()
         const char* name;
         std::uint32_t color;
     };
-    static constexpr std::array<Strip, core::kInsertCount> kStrips{{{"Master", 0xe7eaf3}, {"Kick", 0xff6b6b},
+    static constexpr std::array<Strip, core::kFixedInserts> kStrips{{{"Master", 0xe7eaf3}, {"Kick", 0xff6b6b},
         {"Snare", 0xffb547}, {"808", 0xff5fa2}, {"Hats", 0x3ee6b8}, {"Perc", 0xa78bfa}, {"Synth", 0x7bd88f},
         {"Vox", 0xf0e6d2}, {"Deck", 0xf0e6d2}, {"FX", 0xa78bfa}, {"Reverb", 0x5ec8ff}, {"Delay", 0x5ec8ff}}};
     for (const auto& s : kStrips) {
@@ -65,7 +65,7 @@ core::Project blankProject()
     static constexpr std::array<const char*, 6> kTracks{"Drums", "Hats", "808", "Melody", "Vinyl", "FX"};
     static constexpr std::array<std::uint32_t, 6> kColors{0xff6b6b, 0x3ee6b8, 0xff5fa2, 0x7bd88f, 0xf0e6d2, 0xa78bfa};
     for (std::size_t i = 0; i < kTracks.size(); ++i)
-        p.tracks.push_back({kTracks[i], kColors[i], false, false});
+        (void)p.addTrack(core::TrackKind::Pattern, kTracks[i], kColors[i]);
     p.patterns.push_back({core::newId(), "Pattern 1", kBarTicks, {}});
     return p;
 }
@@ -179,7 +179,12 @@ core::Project demoBeat()
     steps(impact, ch[10], "8");
 
     const auto place = [&](const core::Pattern& pat, int track, int bar, int bars) {
-        p.playlist.push_back({pat.id, track, bar * kBarTicks, bars * kBarTicks, {}, 0});
+        core::Clip c;
+        c.patternId = pat.id;
+        c.track = track;
+        c.start = bar * kBarTicks;
+        c.length = bars * kBarTicks;
+        p.playlist.push_back(std::move(c));
     };
     place(intro, 0, 0, 4);
     place(hook, 0, 4, 4);
@@ -195,7 +200,11 @@ core::Project demoBeat()
     place(impact, 5, 4, 1);
     place(riser, 5, 7, 1);
     place(impact, 5, 8, 1);
-    p.playlist.push_back({{}, 4, 0, 4 * kBarTicks, "builtin:crackle", 0});
+    core::Clip crackle;
+    crackle.track = 4;
+    crackle.length = 4 * kBarTicks;
+    crackle.sample = "builtin:crackle";
+    p.playlist.push_back(std::move(crackle));
     return p;
 }
 

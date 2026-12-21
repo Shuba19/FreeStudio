@@ -381,7 +381,7 @@ void DeckView::paint(QPainter& p)
          [](double v) { return std::abs(v) < 0.04 ? QString("off") : v < 0 ? QString("low-pass") : QString("high-pass"); }, t.gold, "deck/filter"},
         {"PITCH", static_cast<double>(deck.pitch.load()), -0.5, 0.5, 0, [this](double v) { s_.node().deck.pitch = static_cast<float>(v); },
          [](double v) { return QString("%1%2%").arg(v > 0 ? "+" : "").arg(v * 100, 0, 'f', 1); }, t.accent2, ""},
-        {"INSERT", static_cast<double>(s_.node().deckInsert.load()), 0, core::kInsertCount - 1, 8, [this](double v) { s_.node().deckInsert = static_cast<int>(std::lround(v)); },
+        {"INSERT", static_cast<double>(s_.node().deckInsert.load()), 0, static_cast<double>(s_.project().mixer.size()) - 1, 8, [this](double v) { s_.node().deckInsert = static_cast<int>(std::lround(v)); },
          [this](double v) { return qs(s_.project().mixer[static_cast<std::size_t>(std::lround(v))].name); }, rgb(0x5ec8ff), ""},
     };
     for (int i = 0; i < 4; ++i) {

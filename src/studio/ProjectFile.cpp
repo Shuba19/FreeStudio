@@ -133,6 +133,12 @@ std::string projectToJson(const core::Project& p)
         v.set("color", hexColor(t.color));
         v.set("muted", t.muted);
         v.set("solo", t.solo);
+        if (t.kind != core::TrackKind::Pattern) {
+            v.set("kind", t.kind == core::TrackKind::Midi ? "midi" : "audio");
+            v.set("insert", t.insert);
+        }
+        if (t.kind == core::TrackKind::Midi)
+            v.set("channel", t.channelId);
         tracks.push_back(std::move(v));
     }
     root.set("tracks", std::move(tracks));
@@ -149,6 +155,12 @@ std::string projectToJson(const core::Project& p)
         v.set("length", static_cast<double>(c.length));
         if (c.offset != 0)
             v.set("offset", static_cast<double>(c.offset));
+        if (c.fadeIn != 0)
+            v.set("fadeIn", static_cast<double>(c.fadeIn));
+        if (c.fadeOut != 0)
+            v.set("fadeOut", static_cast<double>(c.fadeOut));
+        if (c.reversed)
+            v.set("reversed", true);
         clips.push_back(std::move(v));
     }
     root.set("playlist", std::move(clips));
@@ -158,10 +170,8 @@ std::string projectToJson(const core::Project& p)
         Value v{Value::Object{}};
         v.set("name", m.name);
         v.set("color", hexColor(m.color));
-        v.set("volume", tidy(m.volume));
-        v.set("pan", tidy(m.pan));
-        v.set("reverb", tidy(m.reverbSend));
-        v.set("delay", tidy(m.delaySend));
+        for (const auto& info : core::stripParams())
+            v.set(info.id, tidy(m.*info.field));
         v.set("muted", m.muted);
         v.set("solo", m.solo);
         if (!m.rig.empty())
@@ -179,6 +189,20 @@ std::string projectToJson(const core::Project& p)
         }
         if (!plugins.empty())
             v.set("plugins", std::move(plugins));
+        Value::Array automation;
+        for (const auto& lane : m.automation) {
+            Value l{Value::Object{}};
+            l.set("param", core::info(lane.param).id);
+            if (!lane.enabled)
+                l.set("off", true);
+            Value::Array points;
+            for (const auto& pt : lane.points)
+                points.emplace_back(Value::Array{static_cast<double>(pt.tick), tidy(pt.value)});
+            l.set("points", std::move(points));
+            automation.push_back(std::move(l));
+        }
+        if (!automation.empty())
+            v.set("automation", std::move(automation));
         mixer.push_back(std::move(v));
     }
     root.set("mixer", std::move(mixer));
@@ -228,7 +252,7 @@ std::optional<core::Project> projectFromJson(const std::string& text, std::strin
         c.muted = v["muted"].asBool();
         c.pianoRoll = v["pianoRoll"].asBool();
         c.chokeGroup = std::clamp(v["choke"].asInt(), 0, 16);
-        c.insert = std::clamp(v["insert"].asInt(), 0, core::kInsertCount - 1);
+        c.insert = v["insert"].asInt();   // checked once the mixer is known
         p.channels.push_back(std::move(c));
     }
     for (const auto& v : root["patterns"].asArray()) {
@@ -254,21 +278,53 @@ std::optional<core::Project> projectFromJson(const std::string& text, std::strin
     }
     if (p.patterns.empty())
         p.patterns.push_back({core::newId(), "Pattern 1", core::kBarTicks, {}});
-    for (const auto& v : root["tracks"].asArray())
-        p.tracks.push_back({v["name"].asString("Track"), colorFrom(v["color"], 0x3ee6b8), v["muted"].asBool(), v["solo"].asBool()});
-    for (const auto& v : root["playlist"].asArray())
-        p.playlist.push_back({v["pattern"].asString(), std::max(0, v["track"].asInt()), ticks(v["start"]), ticks(v["length"]),
-                              v["sample"].asString(), ticks(v["offset"])});
+    for (const auto& v : root["tracks"].asArray()) {
+        core::PlaylistTrack t;
+        t.name = v["name"].asString("Track");
+        t.color = colorFrom(v["color"], t.color);
+        t.muted = v["muted"].asBool();
+        t.solo = v["solo"].asBool();
+        const auto kind = v["kind"].asString();
+        t.kind = kind == "midi" ? core::TrackKind::Midi : kind == "audio" ? core::TrackKind::Audio : core::TrackKind::Pattern;
+        if (t.kind != core::TrackKind::Pattern)
+            t.insert = v["insert"].asInt(-1);
+        if (t.kind == core::TrackKind::Midi)
+            t.channelId = v["channel"].asString();
+        p.tracks.push_back(std::move(t));
+    }
+    for (const auto& v : root["playlist"].asArray()) {
+        core::Clip c;
+        c.patternId = v["pattern"].asString();
+        c.track = std::max(0, v["track"].asInt());
+        c.start = ticks(v["start"]);
+        c.length = ticks(v["length"]);
+        c.sample = v["sample"].asString();
+        c.offset = ticks(v["offset"]);
+        c.fadeIn = ticks(v["fadeIn"]);
+        c.fadeOut = ticks(v["fadeOut"]);
+        c.reversed = v["reversed"].asBool();
+        p.playlist.push_back(std::move(c));
+    }
     for (const auto& v : root["mixer"].asArray()) {
-        if (p.mixer.size() == static_cast<std::size_t>(core::kInsertCount))
+        if (p.mixer.size() == static_cast<std::size_t>(core::kMaxInserts))
             break;
         core::MixerInsert m;
         m.name = v["name"].asString("Insert");
         m.color = colorFrom(v["color"], m.color);
-        m.volume = num(v["volume"], 0.8f, 0, 1);
-        m.pan = num(v["pan"], 0, -1, 1);
-        m.reverbSend = num(v["reverb"], 0, 0, 1);
-        m.delaySend = num(v["delay"], 0, 0, 1);
+        for (const auto& info : core::stripParams())
+            m.*info.field = num(v[info.id], info.fallback, info.min, info.max);
+        for (const auto& l : v["automation"].asArray()) {
+            const auto param = core::stripParamFromId(l["param"].asString());
+            if (!param || m.lane(*param))
+                continue;
+            const auto& info = core::info(*param);
+            core::AutomationLane lane{*param, !l["off"].asBool(), {}};
+            for (const auto& a : l["points"].asArray())
+                if (const auto& f = a.asArray(); f.size() == 2)
+                    lane.points.push_back({ticks(f[0]), num(f[1], info.fallback, info.min, info.max)});
+            std::stable_sort(lane.points.begin(), lane.points.end(), [](const auto& x, const auto& y) { return x.tick < y.tick; });
+            m.automation.push_back(std::move(lane));
+        }
         m.muted = v["muted"].asBool();
         m.solo = v["solo"].asBool();
         if (v["rig"].isObject())
@@ -278,11 +334,17 @@ std::optional<core::Project> projectFromJson(const std::string& text, std::strin
                                  s["state"].asString(), s["bypassed"].asBool()});
         p.mixer.push_back(std::move(m));
     }
-    while (p.mixer.size() < static_cast<std::size_t>(core::kInsertCount)) {
+    while (p.mixer.size() < static_cast<std::size_t>(core::kFixedInserts)) {
         core::MixerInsert m;
         m.name = "Insert " + std::to_string(p.mixer.size());
         p.mixer.push_back(std::move(m));
     }
+    const int strips = static_cast<int>(p.mixer.size());
+    for (auto& c : p.channels)
+        c.insert = std::clamp(c.insert, 0, strips - 1);
+    for (auto& t : p.tracks)
+        if (t.kind != core::TrackKind::Pattern)
+            t.insert = t.insert >= core::kFixedInserts && t.insert < strips ? t.insert : 0;
     return p;
 }
 

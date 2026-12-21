@@ -5,8 +5,8 @@ VST3, CLAP and LV2 hosting, and shareable `.fspack` packs for the community.
 
 Early development. What works today:
 
-- The studio window: channel rack and step sequencer, piano roll with slides and ghost notes, playlist, mixer
-  with reverb and delay sends, pedalboard, 4x4 pads, scratch deck, browser, undo, projects and WAV export.
+- The studio window: channel rack and step sequencer, piano roll with slides and ghost notes, timeline with
+  MIDI, audio and pattern tracks, mixer with automation on every pot and fader, pedalboard, 4x4 pads, scratch deck, browser, undo, projects and WAV export.
 - Audio output and input through PipeWire, JACK or ALSA, with device selection, hotplug and latency measurement.
 - Turntable control with timecode vinyl (Serato, Traktor, Mixvibes, Pioneer formats) driving a scratch deck.
 - Pad controllers over MIDI: controller profiles, MIDI learn, pad mode with banks, note repeat and 16 levels.
@@ -15,8 +15,8 @@ Early development. What works today:
 - Live playing through plugins: a MIDI keyboard, pads or the computer keyboard into an instrument, or a guitar or mic into an effect chain.
 - A guitar rig: pedals, amp heads and cabinets on a pedalboard.
 
-Not there yet: audio recording, automation, time signatures other than 4/4, and `.fspack` import
-from the window. The window follows the mockup in `docs/design/`.
+Not there yet: audio recording, warping and time-stretching audio clips, time signatures other than 4/4,
+and `.fspack` import from the window. The window follows the mockup in `docs/design/`.
 
 ## Build
 
@@ -65,7 +65,7 @@ whole song. Click steps to change the beat; F5 to F8 switch between Make, Studio
 | --- | --- |
 | Click or drag over steps | Paint steps |
 | Double-click a sound in the browser, or drag it onto the rack or playlist | Add it |
-| Click in the piano roll or playlist, right-click | Draw, erase |
+| Click in the piano roll, right-click | Draw, erase |
 | Z S X D C ... and Q 2 W 3 E ... | Play the selected channel; `[` and `]` change octave |
 | Play live in the pedalboard | Hear a guitar or microphone through that mixer channel's effects; choose the input next to it |
 | Play a MIDI keyboard | Play the selected channel, plugin instruments included |
@@ -75,6 +75,21 @@ whole song. Click steps to change the beat; F5 to F8 switch between Make, Studio
 | Click the audio text in the status bar | Pick the sound card, buffer and channels |
 
 A project is a folder, `MyBeat.fsproj/`, with a readable `project.json` and copies of its samples.
+
+### Tracks, clips and automation
+
+Right-click the timeline to insert a track:
+
+- A **MIDI track** plays one instrument or plugin. Click to add a note clip, double-click it for the piano roll.
+- An **audio track** holds audio clips. Right-click a clip to cut, reverse or fade it. Drag its edges to trim it and
+  the handles in its top corners to fade it.
+- A **pattern track** plays the patterns from the channel rack.
+
+Drag with the right button to erase clips. MIDI and audio tracks each get their own mixer channel with effect slots
+and pots for gain, soft saturation, filter, pan, reverb send, delay send, and the pan of each send.
+
+To automate a pot or fader, right-click it and choose *Automate in the timeline*, or use the A button on the track.
+Click in the lane to add points and right-click a point to delete it. Automation plays in Song mode.
 
 ### Themes
 
