@@ -54,7 +54,7 @@ static void usage()
               "       freestudio-cli rig-live <preset> [seconds] [audio options] [--mode mono|sum|stereo] [--gain DB]\n"
               "                                           play your guitar through a rig, live (0 seconds = until Ctrl+C)\n"
               "                                           pick the jack with --in (e.g. --in 2); use --buffer 64 or 128 for low latency");
-    std::puts("\nplugins:\n       freestudio-cli plugins ...   scan, list and try LV2/CLAP plugins (run without args for help)");
+    std::puts("\nplugins:\n       freestudio-cli plugins ...   scan, list, try and play VST3/CLAP/LV2 plugins live (run without args for help)");
 }
 
 struct Options {

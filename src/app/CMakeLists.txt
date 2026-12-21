@@ -1,5 +1,5 @@
 # Command-line tool: renders a test tone, or plays it through JACK/PipeWire.
-add_executable(freestudio-cli cli_main.cpp vinyl_cli.cpp midi_cli.cpp rig_cli.cpp plugins_cli.cpp)
+add_executable(freestudio-cli cli_main.cpp vinyl_cli.cpp midi_cli.cpp rig_cli.cpp plugins_cli.cpp plugins_live.cpp)
 target_link_libraries(freestudio-cli PRIVATE freestudio::core freestudio::engine freestudio::io freestudio::packages freestudio::vinyl freestudio::midi freestudio::rig freestudio::plugins)
 
 # Sandbox and scan helper: the only executable that loads third-party plugin code.

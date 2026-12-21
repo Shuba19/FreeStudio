@@ -133,6 +133,10 @@ std::vector<std::string> findVst3Bundles(const std::vector<std::string>& roots)
     std::vector<std::string> out;
     for (const auto& root : roots) {
         std::error_code ec;
+        if (fs::path(root).extension() == ".vst3" && fs::exists(root, ec)) {
+            out.push_back(fs::canonical(root, ec).string());  // a bundle given directly
+            continue;
+        }
         if (!fs::is_directory(root, ec))
             continue;
         for (auto it = fs::recursive_directory_iterator(root, fs::directory_options::follow_directory_symlink |
@@ -212,9 +216,15 @@ ScanReport scanPlugins(PluginRegistry& registry, const ScanOptions& opt)
 
             std::vector<std::string> argv{opt.helperPath, "--scan", std::string(toString(j.format)),
                                           j.path.empty() ? std::string("-") : j.path};
-            const auto r = detail::runWithTimeout(argv, opt.timeoutMs);
+            // Bridged Windows plugins start Wine on first load, which can take far longer.
+            const bool bridged = !j.path.empty() && isYabridgePath(j.path);
+            const int timeout = bridged ? opt.timeoutMs * opt.bridgedTimeoutFactor : opt.timeoutMs;
+            const auto r = detail::runWithTimeout(argv, timeout, opt.helperStderr);
             std::string error;
             auto found = parseHelperOutput(r.output, error);
+            if (bridged)
+                for (auto& p : found)
+                    p.bridge = "yabridge";
 
             std::lock_guard lock(regMutex);
             ++report.scanned;
@@ -231,13 +241,13 @@ ScanReport scanPlugins(PluginRegistry& registry, const ScanOptions& opt)
                     registry.replaceForPath(PluginFormat::Lv2, path, std::move(list), 0);
                 registry.replaceForPath(PluginFormat::Lv2, "", {}, j.stamp);
                 if (r.timedOut || r.signal) {
-                    registry.recordFailure({PluginFormat::Lv2, "", "LV2 scan " + detail::describeFailure(r, opt.timeoutMs)}, 0);
+                    registry.recordFailure({PluginFormat::Lv2, "", "LV2 scan " + detail::describeFailure(r, timeout)}, 0);
                     ++report.failed;
                 }
                 continue;
             }
             if (r.timedOut || r.signal || (found.empty() && !error.empty()) || (found.empty() && r.exitCode != 0)) {
-                std::string reason = detail::describeFailure(r, opt.timeoutMs);
+                std::string reason = detail::describeFailure(r, timeout);
                 if (!error.empty())
                     reason = (r.timedOut || r.signal) ? reason + ": " + error : error;
                 registry.recordFailure({j.format, j.path, reason}, j.stamp);

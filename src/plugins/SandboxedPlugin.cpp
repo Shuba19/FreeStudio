@@ -3,6 +3,7 @@
 #include "Process.hpp"
 #include "freestudio/plugins/SandboxProtocol.hpp"
 
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
@@ -285,7 +286,14 @@ bool SandboxedPlugin::load(PluginFormat format, const std::string& id, const std
     if (pid_ < 0 && !startHost(error))
         return false;
     std::string reply;
-    if (!request("load\t" + std::string(toString(format)) + "\t" + escapeField(id) + "\t" + escapeField(path), reply, error))
+    // A yabridge plugin starts Wine on its first load, which can take tens of seconds.
+    const int savedTimeout = options_.controlTimeoutMs;
+    if (isYabridgePath(path))
+        options_.controlTimeoutMs = std::max(savedTimeout, 60000);
+    const bool ok =
+        request("load\t" + std::string(toString(format)) + "\t" + escapeField(id) + "\t" + escapeField(path), reply, error);
+    options_.controlTimeoutMs = savedTimeout;
+    if (!ok)
         return false;
     auto info = deserialize(reply);
     if (!info) {

@@ -2,6 +2,7 @@
 
 #include "freestudio/plugins/PluginRegistry.hpp"
 
+#include <cstdlib>
 #include <functional>
 #include <string>
 #include <vector>
@@ -19,6 +20,10 @@ std::string findHostExecutable();
 struct ScanOptions {
     std::string helperPath;            // freestudio-plugin-host; scanning runs plugin code out of process
     int timeoutMs = 15000;             // per file; a guess, generous for plugins that check licenses
+    int bridgedTimeoutFactor = 4;      // yabridge plugins get 4x: the first Wine start is slow
+    /// Where the helper's stderr goes. Plugins print a lot while loading; by default it is
+    /// dropped unless FREESTUDIO_PLUGIN_DEBUG is set in the environment.
+    bool helperStderr = std::getenv("FREESTUDIO_PLUGIN_DEBUG") != nullptr;
     unsigned jobs = 0;                 // parallel helper processes; 0 = number of CPU cores
     bool force = false;                // rescan files even if unchanged since the last scan
     std::vector<PluginFormat> formats{PluginFormat::Lv2, PluginFormat::Clap, PluginFormat::Vst3};

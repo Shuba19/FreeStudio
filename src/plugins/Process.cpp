@@ -41,7 +41,7 @@ pid_t spawn(const std::vector<std::string>& argv, const std::vector<std::pair<in
     return rc == 0 ? pid : -1;
 }
 
-RunResult runWithTimeout(const std::vector<std::string>& argv, int timeoutMs)
+RunResult runWithTimeout(const std::vector<std::string>& argv, int timeoutMs, bool keepStderr)
 {
     RunResult r;
     int fds[2];
@@ -50,8 +50,14 @@ RunResult runWithTimeout(const std::vector<std::string>& argv, int timeoutMs)
         r.exitCode = 127;
         return r;
     }
-    const pid_t pid = spawn(argv, {{fds[1], STDOUT_FILENO}});
+    std::vector<std::pair<int, int>> map{{fds[1], STDOUT_FILENO}};
+    const int devnull = keepStderr ? -1 : open("/dev/null", O_WRONLY | O_CLOEXEC);
+    if (devnull >= 0)
+        map.emplace_back(devnull, STDERR_FILENO);
+    const pid_t pid = spawn(argv, map);
     close(fds[1]);
+    if (devnull >= 0)
+        close(devnull);
     if (pid < 0) {
         close(fds[0]);
         r.exited = true;
