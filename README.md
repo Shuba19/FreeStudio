@@ -71,12 +71,28 @@ For real-time priority add yourself to the `audio` group (or install rtkit); the
 ## Guitar rig (pedalboard and amp heads)
 
 ```sh
-./build/src/app/freestudio-cli rig-list                                # 11 pedals, 5 amp heads, 2 cabinets, factory presets
+./build/src/app/freestudio-cli rig-list                                # 12 pedals, 5 amp heads, 2 cabinets, factory presets
 ./build/src/app/freestudio-cli rig-demo metal.wav modern-metal         # built-in demo riff through a factory rig
 ./build/src/app/freestudio-cli rig-demo clean.wav glass-clean 9.6 clean
 ./build/src/app/freestudio-cli rig my-di.wav out.wav desert-crunch     # your own DI recording (16/24/32-bit or float WAV)
 ./build/src/app/freestudio-cli rig-save desert-crunch my-rig.json      # write a preset to edit by hand, then pass the .json path
 ```
+
+Play live through a rig (guitar or bass plugged into the audio interface):
+
+```sh
+./build/src/app/freestudio-cli rig-inputs                              # every input jack the drivers can see
+./build/src/app/freestudio-cli rig-live modern-metal --in 1 --buffer 64   # input 1 through the rig until Ctrl+C
+./build/src/app/freestudio-cli rig-live worn-cassette --in 2 --gain 6     # input 2, 6 dB of input trim
+```
+
+`--mode mono|sum|stereo` picks how the inputs feed the rig (mono, the default, is right for one guitar).
+Use a small buffer (64 or 128) so the delay between picking and hearing stays under about 10 ms.
+In code, `rig::LiveRig` wires input, board and output together, and `rig::listInputChoices()` plus
+`rig::applyInputChoice()` drive the GUI's input picker.
+
+Fifth Dub is a tape generation-loss pedal: wow and flutter, saturation, shrinking bandwidth,
+hiss and dropouts, as if the sound were dubbed onto worn cassette again and again.
 
 Device artwork lives in `assets/themes/default/art/rig/` as one SVG plus a `.layout.json` per device.
 The current images are placeholders made by `tools/gen_rig_art.py`; replace any SVG to give a device real art.

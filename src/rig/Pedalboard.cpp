@@ -201,8 +201,14 @@ void PedalboardNode::process(const engine::ProcessContext& ctx, std::span<float>
     std::span<float> l(l_.data(), n), r(r_.data(), n);
     std::fill(l.begin(), l.end(), 0.0f);
     std::fill(r.begin(), r.end(), 0.0f);
-    if (source_)
-        source_->process({ctx.sampleRate, static_cast<std::uint32_t>(n)}, l, r);
+    if (source_) {
+        // Pass the live input through too, so a LiveInputNode source can read the sound card.
+        engine::ProcessContext sub = ctx;
+        sub.frames = static_cast<std::uint32_t>(n);
+        if (sub.inputLeft.size() > n) sub.inputLeft = sub.inputLeft.first(n);
+        if (sub.inputRight.size() > n) sub.inputRight = sub.inputRight.first(n);
+        source_->process(sub, l, r);
+    }
     board_.process(l, r);
     for (std::size_t i = 0; i < n; ++i) {
         left[i] += l[i];

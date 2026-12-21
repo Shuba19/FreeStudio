@@ -121,7 +121,7 @@ int main()
             cabs += info->kind == DeviceKind::Cabinet;
             CHECK(createDevice(info->id) != nullptr);
         }
-        CHECK(pedals == 11);
+        CHECK(pedals == 12);
         CHECK(amps == 5);
         CHECK(cabs == 2);
         CHECK(createDevice("rig.pedal.does-not-exist") == nullptr);
@@ -142,6 +142,7 @@ int main()
     // --- Every device: stable, finite, silent in silence, sane level on a sine --------------
     for (const auto* info : catalog()) {
         auto d = createDevice(info->id);
+        d->setParam("hiss", 0.0f); // tape hiss is meant to be heard in silence
         d->prepare(kSr, kBlock);
         std::vector<float> zl(static_cast<std::size_t>(kSr / 2), 0.0f), zr = zl;
         runBlocks(zl, zr, [&](auto l, auto r) { d->process(l, r); });
@@ -157,7 +158,8 @@ int main()
         CHECK(allFinite(l) && allFinite(r));
         CHECK(peak(l) < 4.0f);
         CHECK(outDb > -40.0f);                  // passes signal
-        const bool stereoFx = info->category == "chorus" || info->category == "phaser" || info->category == "reverb";
+        const bool stereoFx = info->category == "chorus" || info->category == "phaser" || info->category == "reverb" ||
+                              info->category == "lo-fi tape";
         CHECK(stereoFx || l == r);              // mono in gives identical stereo out, except stereo effects
     }
 
@@ -186,6 +188,49 @@ int main()
             return std::sqrt(h) / tone(l, 220.0, 4800); // total harmonic distortion, 2nd to 9th
         };
         CHECK(ampHarm(9.0f) > ampHarm(0.0f));
+    }
+
+    // --- Fifth Dub: wow bends the pitch, failure drops the level out --------------------------
+    {
+        auto run = [&](float wow, float failure, std::size_t n) {
+            auto d = createDevice("rig.pedal.fifth-dub");
+            d->setParam("wow", wow);
+            d->setParam("flutter", 0.0f);
+            d->setParam("hiss", 0.0f);
+            d->setParam("failure", failure);
+            d->prepare(kSr, kBlock);
+            auto l = sine(1000.0, 0.2f, n), r = l;
+            runBlocks(l, r, [&](auto a, auto b) { d->process(a, b); });
+            return l;
+        };
+        auto periodSpread = [](const std::vector<float>& v) {
+            std::vector<double> periods;
+            double last = -1;
+            for (std::size_t i = 9600; i + 1 < v.size(); ++i)
+                if (v[i] <= 0.0f && v[i + 1] > 0.0f) {
+                    const double t = double(i) + v[i] / double(v[i] - v[i + 1]);
+                    if (last >= 0) periods.push_back(t - last);
+                    last = t;
+                }
+            double mn = 1e9, mx = 0;
+            for (double p : periods) { mn = std::min(mn, p); mx = std::max(mx, p); }
+            return mx - mn;
+        };
+        CHECK(periodSpread(run(10.0f, 0.0f, 96000)) > 4.0 * periodSpread(run(0.0f, 0.0f, 96000)) + 0.01);
+
+        auto windowRange = [](const std::vector<float>& v) {
+            float lo = 1e9f, hi = 0.0f;
+            for (std::size_t w = 9600; w + 480 <= v.size(); w += 480) {
+                double e = 0;
+                for (std::size_t i = w; i < w + 480; ++i) e += double(v[i]) * v[i];
+                const auto rmsW = static_cast<float>(std::sqrt(e / 480));
+                lo = std::min(lo, rmsW);
+                hi = std::max(hi, rmsW);
+            }
+            return lo / hi;
+        };
+        CHECK(windowRange(run(0.0f, 10.0f, 144000)) < 0.6f);  // at least one clear dropout in 3 s
+        CHECK(windowRange(run(0.0f, 0.0f, 144000)) > 0.9f);   // and none without Failure
     }
 
     // --- Pedalboard: empty board is unity, chain is serial and ordered ----------------------

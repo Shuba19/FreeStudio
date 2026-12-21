@@ -53,6 +53,9 @@ DEVICES = [
      [K("time", "Time"), K("feedback", "Repeats"), K("tone", "Tone"), K("mix", "Mix")]),
     ("pedal.glasshouse-verb", "Glasshouse Verb", "pedal", "#3d7f8a",
      [K("decay", "Decay"), K("tone", "Tone"), K("predelay", "Pre-delay"), K("mix", "Mix")]),
+    ("pedal.fifth-dub", "Fifth Dub", "pedal", "#6b6f5a",
+     [K("wow", "Wow"), K("flutter", "Flutter"), K("saturate", "Saturate"), K("failure", "Failure"),
+      K("hiss", "Hiss"), K("generation", "Generation"), K("mix", "Mix")]),
     ("amp.bluebird-clean", "Bluebird Clean", "amp", "#1d3557", AMP + [T("bright", "Bright")]),
     ("amp.crown-chime", "Crown Chime 30", "amp", "#5c1a24", AMP),
     ("amp.union-crunch", "Union Crunch", "amp", "#4a4a32", AMP),
@@ -71,7 +74,7 @@ def esc(s):
 
 def control_positions(kind, n, w, h):
     if kind == "pedal":
-        cols = 2 if n in (2, 4) else n
+        cols = 2 if n in (2, 4) else (3 if n > 4 else n)
         rows = (n + cols - 1) // cols
         return [(w * (c + 1) / (cols + 1), 70 + r * 90) for i in range(n) for r, c in [divmod(i, cols)]], 24
     if kind == "amp":
@@ -95,7 +98,7 @@ def build(dev_id, name, kind, colour, controls):
         parts.append(f'<g id="control-{pid}">{shape}</g>'
                      f'<text x="{x}" y="{y + r + 18}" font-family="{FONT}" font-size="12" fill="#fff" text-anchor="middle">{esc(label)}</text>')
 
-    name_y = h * 0.62 if kind == "pedal" else (h * 0.38 if kind == "amp" else h * 0.42)
+    name_y = (h * (0.70 if len(controls) > 6 else 0.62)) if kind == "pedal" else (h * 0.38 if kind == "amp" else h * 0.42)
     extra, layout_extra = "", {}
     if kind == "pedal":
         extra = (f'<g id="led"><circle cx="{w // 2}" cy="{h - 100}" r="6" fill="#ff4d4d"/></g>'
